@@ -1,19 +1,37 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser, homePathFor } from "@/lib/auth";
+import { env } from "@/lib/env";
+import { googleMessageFor } from "@/lib/google/oauth";
+import { PublicHero } from "@/app/PublicArt";
 import { LoginForm } from "./LoginForm";
 
-export default async function LoginPage() {
+export const metadata = { title: "Log in" };
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const user = await getCurrentUser();
   if (user) redirect(homePathFor(user)); // already logged in
 
+  // A failed Google sign-in comes back as ?google=<code>; only OUR own sentence for that code is ever shown.
+  const notice = googleMessageFor((await searchParams).google);
+
   return (
-    <div className="card narrow">
-      <h1>Log in</h1>
-      <LoginForm />
-      <p className="muted">
-        New student? <Link href="/register">Create an account</Link> (you need the class access code).
-      </p>
+    // Two sides on a laptop (a violet welcome panel and the form), stacked on a phone. Layout only.
+    <div className="pub-split">
+      <PublicHero eyebrow="AS &amp; A Level practice" title="Welcome back. Pick up where you left off." text="Practise past-paper style questions, finish the test, and get your marks and feedback." />
+      <div className="pub-panel">
+        {/* The official logo, larger on the log-in page (the file is unchanged). */}
+        <div className="auth-logo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/dis-logo.png" alt="" width={98} height={110} />
+          <p className="auth-school">Dombit International School</p>
+        </div>
+        <h1>Log in</h1>
+        <LoginForm googleEnabled={env.googleEnabled} notice={notice} />
+        <p className="muted pub-switch">
+          New here? <Link href="/register">Create an account</Link> (students need the class access code; teachers are approved by the Main Admin).
+        </p>
+      </div>
     </div>
   );
 }

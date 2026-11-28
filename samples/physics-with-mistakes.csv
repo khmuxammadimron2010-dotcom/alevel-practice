@@ -1,0 +1,8 @@
+subject,topic,level,type,question,max_marks,marking_scheme,options,correct_answer
+,Motion,AS,short,"What is the SI unit of speed?",1,,,m/s
+Chemistry,Motion,AS,short,"What is the SI unit of time?",1,,,second
+,Motion,AS,long,"Define displacement.",2,,,
+,Motion,AS,mcq,"Which of these is a unit of energy?",1,,"Joule
+Newton
+Watt",E
+,Motion,B1,short,"What is the SI unit of mass?",1,,,kg

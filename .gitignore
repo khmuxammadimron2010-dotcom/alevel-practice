@@ -16,3 +16,24 @@ next-env.d.ts
 *.log
 *.tsbuildinfo
 coverage/
+
+# Past-paper packs and Word files used to build the question pictures (large + copyrighted: keep them out of GitHub)
+Topical*/
+/Topical*
+*.docx
+*Mark_Scheme*
+*Mark Scheme*
+*Past_Paper*
+*past-paper*
+*.pdf
+
+# Keys and certificates
+*.pem
+*.key
+
+# Copies of the database (they hold students' password hashes and answers), load-test output, old release zips
+backups/
+*.dump
+*.sql.gz
+load-test/results/
+*.zip

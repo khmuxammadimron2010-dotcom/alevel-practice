@@ -30,5 +30,8 @@ export async function startup(): Promise<void> {
   await bootstrapAdmin();
   await cleanupOldAttempts();
   console.log("[startup] ready");
-  // Phase 4 will start the background marking worker here (unless RUN_WORKER=0).
+  // The background AI marking worker (does nothing if RUN_WORKER=0 or there is no ANTHROPIC_API_KEY).
+  // Imported here, not at the top, so that building the site never loads the AI code.
+  const { startMarkingWorker } = await import("./marking/worker");
+  startMarkingWorker();
 }

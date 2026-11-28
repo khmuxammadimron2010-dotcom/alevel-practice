@@ -22,27 +22,33 @@ describe("password hashing", () => {
 });
 
 describe("session tokens", () => {
-  it("round-trips a user id", () => {
-    expect(verifySessionToken(createSessionToken(42, SECRET), SECRET)).toBe(42);
+  it("round-trips a user id and the session version", () => {
+    expect(verifySessionToken(createSessionToken(42, 3, SECRET), SECRET)).toEqual({ userId: 42, version: 3 });
   });
 
   it("rejects a token signed with another secret", () => {
-    const token = createSessionToken(42, "y".repeat(40));
+    const token = createSessionToken(42, 0, "y".repeat(40));
     expect(verifySessionToken(token, SECRET)).toBeNull();
   });
 
   it("rejects a token whose user id was changed", () => {
-    const [, exp, sig] = createSessionToken(42, SECRET).split(".");
-    expect(verifySessionToken(`1.${exp}.${sig}`, SECRET)).toBeNull();
+    const [, version, exp, sig] = createSessionToken(42, 0, SECRET).split(".");
+    expect(verifySessionToken(`1.${version}.${exp}.${sig}`, SECRET)).toBeNull();
+  });
+
+  it("rejects a token whose session version was changed (it is part of the signature)", () => {
+    const [id, , exp, sig] = createSessionToken(42, 0, SECRET).split(".");
+    expect(verifySessionToken(`${id}.9.${exp}.${sig}`, SECRET)).toBeNull();
   });
 
   it("rejects an expired token", () => {
     const longAgo = Math.floor(Date.now() / 1000) - 30 * 24 * 60 * 60;
-    expect(verifySessionToken(createSessionToken(42, SECRET, longAgo), SECRET)).toBeNull();
+    expect(verifySessionToken(createSessionToken(42, 0, SECRET, longAgo), SECRET)).toBeNull();
   });
 
-  it("rejects garbage", () => {
+  it("rejects garbage and the old three-part token format", () => {
     expect(verifySessionToken(undefined, SECRET)).toBeNull();
     expect(verifySessionToken("nonsense", SECRET)).toBeNull();
+    expect(verifySessionToken("42.1999999999.abcdef", SECRET)).toBeNull(); // old format: everyone logs in once more
   });
 });

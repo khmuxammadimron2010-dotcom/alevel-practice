@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useActionState } from "react";
 import { createClassAction, renameClassAction } from "@/app/actions/classes";
 import type { FormState } from "@/app/actions/auth";
@@ -30,6 +31,8 @@ export function ClassRow({ id, name, students }: { id: number; name: string; stu
         {state.error && <p className="error" role="alert">{state.error}</p>}
       </td>
       <td>{students}</td>
+      {/* Phase 5: the class's results page (main class chart + student table). */}
+      <td><Link href={`/admin/classes/${id}`}>Results →</Link></td>
     </tr>
   );
 }

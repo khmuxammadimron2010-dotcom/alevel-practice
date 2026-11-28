@@ -12,7 +12,15 @@ export function getPool(): Pool {
       // Small pool: pages do 1-3 quick indexed queries, so 10 connections is
       // plenty for hundreds of students and stays far below Postgres' limit.
       max: env.dbPoolMax,
-      idleTimeoutMillis: 30_000,
+      // Opening a connection to a remote database (Neon) costs several network round trips (TCP + TLS +
+      // login), often 100-500 ms. So the pool never closes its last two idle connections, even when nobody is
+      // using the site: the first page opened after a quiet minute does not pay for a new connection.
+      min: Math.min(2, env.dbPoolMax),
+      idleTimeoutMillis: 60_000,
+      // TCP keep-alive stops routers / the database's proxy from silently dropping an idle connection
+      // (a dropped connection would make the next page pay for a new one, or fail once).
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
       connectionTimeoutMillis: 10_000,
       ssl: env.databaseSsl ? { rejectUnauthorized: false } : undefined,
     });

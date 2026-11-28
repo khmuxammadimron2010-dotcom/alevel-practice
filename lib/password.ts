@@ -36,3 +36,52 @@ export async function verifyPassword(password: string, stored: string | null): P
   const match = actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
   return stored !== null && match;
 }
+
+const COMMON_WEAK_PASSWORDS = new Set([
+  "12345678",
+  "123456789",
+  "1234567890",
+  "87654321",
+  "password",
+  "password1",
+  "password123",
+  "qwertyui",
+  "qwerty123",
+  "qwertyuiop",
+  "iloveyou",
+  "admin123",
+  "letmein1",
+  "welcome1",
+  "abc12345",
+  "football",
+  "baseball",
+  "sunshine",
+  "princess",
+  "trustno1",
+]);
+
+/** Returns an error message if a new password is too weak or guessable, or null if acceptable. */
+export function checkPasswordStrength(
+  password: string,
+  context: { name?: string; email?: string; minLength?: number } = {},
+): string | null {
+  const min = context.minLength ?? 8;
+  if (password.length < min) return `Your password must be at least ${min} characters.`;
+  const lower = password.trim().toLowerCase();
+  if (COMMON_WEAK_PASSWORDS.has(lower)) return "That password is too common. Please choose a stronger one.";
+  if (/^(.)\1+$/.test(lower)) return "Please choose a password with more than one repeated character.";
+  if (context.email) {
+    const emailLower = context.email.trim().toLowerCase();
+    const local = emailLower.split("@")[0] ?? "";
+    if (lower === emailLower || (local.length >= 3 && lower.includes(local))) {
+      return "Your password must not contain your email address.";
+    }
+  }
+  if (context.name) {
+    const nameLower = context.name.trim().toLowerCase();
+    if (nameLower.length >= 3 && lower.includes(nameLower)) {
+      return "Your password must not contain your name.";
+    }
+  }
+  return null;
+}

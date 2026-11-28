@@ -1,0 +1,24 @@
+subject,topic,level,type,question,max_marks,marking_scheme,options,correct_answer
+,Motion,AS,long,"Define velocity and explain how it differs from speed.",3,"Velocity is the rate of change of displacement
+Velocity is a vector (it has direction)
+Speed is a scalar (it has no direction)",,
+,Motion,AS,short,"What is the SI unit of acceleration?",1,,,"m s^-2
+metres per second squared"
+physics,Motion,AS,mcq,"Which quantity is a scalar?",1,,"Velocity
+Displacement
+Speed
+Acceleration",C
+,Motion,A2,long,"A ball is thrown upwards. Explain why its speed decreases on the way up.",2,"Gravity (its weight) acts downwards on the ball
+This gives a downward acceleration, so the upward speed decreases",,
+,Forces,AS,short,"State the SI unit of force.",1,,,"newton
+N"
+,Forces,AS,mcq,"Which of these is a vector quantity?",1,,"Mass
+Time
+Force
+Energy",Force
+,Forces,A2,long,"State Newton's third law of motion.",2,"Forces come in pairs (action and reaction)
+The two forces are equal in size and opposite in direction",,
+,Forces,AS,mcq,"What is the SI unit of pressure?",1,,"Pascal
+Newton
+Joule
+Watt",A

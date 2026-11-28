@@ -1,0 +1,97 @@
+// Finishing a test: lock it, mark everything code can mark, then queue or complete it.
+//
+// This is the ONLY place in phase 3 that reads the marking scheme. It runs on the server,
+// and what it returns to the caller is just a status word: never scheme text or correct answers.
+import { withTransaction } from "../db";
+import { markByCode } from "./mark-by-code";
+import { completeAttempt } from "./totals";
+
+export type FinishResult =
+  | { result: "not_found" } // no such attempt for this student
+  | { result: "finished"; status: "queued" | "done" } // we just finished it
+  | { result: "already_finished" }; // it was finished before (double click, second tab): nothing changed
+
+export async function finishAttempt(attemptId: number, userId: number): Promise<FinishResult> {
+  return withTransaction(async (client) => {
+    // Lock the attempt row. It must be this student's, and still in progress. Any autosave
+    // in flight finishes first (it holds a share lock) and no later one is accepted.
+    const attempt = await client.query<{ status: string }>(
+      "SELECT status FROM attempts WHERE id = $1 AND user_id = $2 FOR UPDATE",
+      [attemptId, userId],
+    );
+    if (!attempt.rows[0]) return { result: "not_found" };
+    if (attempt.rows[0].status !== "in_progress") return { result: "already_finished" };
+
+    // Every answer with its question type, max marks and scheme (scheme values stay in this function).
+    const answers = await client.query<{
+      id: number;
+      answer_text: string;
+      type: "long" | "short" | "mcq" | "fill_blank" | "match";
+      max_marks: number;
+      correct_option: number | null;
+      accepted_answers: string[] | null;
+      blanks: { accepted: string[]; marks: number }[] | null;
+      pairs: { option: number; marks: number }[] | null;
+    }>(
+      `SELECT ans.id, ans.answer_text, q.type, q.max_marks, m.correct_option, m.accepted_answers, m.blanks, m.pairs
+         FROM answers ans
+         JOIN questions q ON q.id = ans.question_id
+         LEFT JOIN mark_schemes m ON m.question_id = q.id
+        WHERE ans.attempt_id = $1`,
+      [attemptId],
+    );
+
+    // Mark what code can mark. `null` = a written long answer that must wait for the AI.
+    const ids: number[] = [];
+    const marks: number[] = [];
+    let waitingForAi = 0;
+    for (const a of answers.rows) {
+      if (a.type !== "long" && a.correct_option === null && a.accepted_answers === null && a.blanks === null && a.pairs === null) {
+        // Should never happen (the admin upload requires a scheme). Mark 0 rather than get stuck, and say so.
+        console.warn(`[finish] question for answer ${a.id} has no marking scheme; marked 0`);
+      }
+      const mark = markByCode({
+        type: a.type,
+        maxMarks: a.max_marks,
+        answerText: a.answer_text,
+        correctOption: a.correct_option,
+        acceptedAnswers: a.accepted_answers,
+        blanks: a.blanks,
+        pairs: a.pairs,
+      });
+      if (mark === null) waitingForAi++;
+      else {
+        ids.push(a.id);
+        marks.push(mark);
+      }
+    }
+
+    // One statement stores all the instant marks.
+    if (ids.length > 0) {
+      await client.query(
+        `UPDATE answers
+            SET mark = v.mark, marked_by = 'code', marked_at = now()
+           FROM unnest($1::int[], $2::int[]) AS v(id, mark)
+          WHERE answers.id = v.id`,
+        [ids, marks],
+      );
+    }
+
+    if (waitingForAi > 0) {
+      // Long answers to mark: join the queue (phase 4's worker picks it up, oldest first).
+      await client.query(
+        `UPDATE attempts
+            SET status = 'queued', finished_at = now(), queued_at = now(),
+                max_total = (SELECT sum(q.max_marks)::int FROM answers ans JOIN questions q ON q.id = ans.question_id WHERE ans.attempt_id = $1)
+          WHERE id = $1`,
+        [attemptId],
+      );
+      return { result: "finished", status: "queued" };
+    }
+
+    // Nothing left to mark: add it up and finish.
+    await client.query("UPDATE attempts SET finished_at = now() WHERE id = $1", [attemptId]);
+    await completeAttempt(client, attemptId);
+    return { result: "finished", status: "done" };
+  });
+}

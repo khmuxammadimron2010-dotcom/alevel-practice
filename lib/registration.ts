@@ -1,0 +1,116 @@
+// The rules for making a new account, shared by the email form (app/actions/auth.ts) and "Register with Google"
+// (app/actions/google.ts + lib/google/complete.ts), so both ways in are exactly as strict.
+//
+// SECURITY: an account made here is ALWAYS a student or a teacher. The type below is a closed union written by us; there is
+// no code path that creates an admin, no code path that creates an APPROVED teacher (a new teacher is always 'pending'),
+// and nothing the browser sends (role, status, teacher_status, is_admin ...) is ever read. Only the Main Admin can approve
+// a teacher, from /admin/teachers.
+import crypto from "node:crypto";
+import { query } from "./db";
+import { env } from "./env";
+import { LIMITS, WINDOW_SECONDS, consumeRateLimit, recordFailure, secondsBlocked } from "./rate-limit";
+
+export type AccountType = "student" | "teacher";
+
+/** The student / teacher toggle. Anything that is not exactly "teacher" is treated as a student (the stricter path). */
+export function parseAccountType(value: FormDataEntryValue | null): AccountType {
+  return value === "teacher" ? "teacher" : "student";
+}
+
+export const TEACHER_NOTE_MAX = 500;
+
+/** The optional "what do you teach" note, trimmed and cut to length. Empty = no note. */
+export function cleanTeacherNote(raw: string): string | null {
+  const note = raw.trim().slice(0, TEACHER_NOTE_MAX);
+  return note === "" ? null : note;
+}
+
+/** Compare two secrets without leaking (through timing) how many characters matched. */
+export function safeEqual(a: string, b: string): boolean {
+  const ha = crypto.createHash("sha256").update(a).digest();
+  const hb = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+export function waitMessage(seconds: number): string {
+  return `Too many failed attempts. Please try again in ${Math.ceil(seconds / 60)} minute(s).`;
+}
+
+/**
+ * Check the class access code a STUDENT must type (constant-time). A student with the real code is never locked out by
+ * classmates mistyping it, while wrong codes are throttled per IP and globally. Returns an error message, or null if the code is right.
+ */
+export async function checkStudentAccessCode(code: string, ip: string): Promise<string | null> {
+  if (safeEqual(code, env.studentAccessCode)) return null;
+  const ipKey = `register:ip:${ip}`;
+  const globalKey = "register:global";
+  const wait = Math.max(await secondsBlocked(ipKey, LIMITS.registerPerIp), await secondsBlocked(globalKey, LIMITS.registerGlobal));
+  if (wait > 0) return waitMessage(wait);
+  await Promise.all([recordFailure(ipKey), recordFailure(globalKey)]);
+  return "That class access code is not correct. Ask your teacher.";
+}
+
+/** Does this class exist? (Someone could send a made-up id.) */
+export async function classExists(classId: number): Promise<boolean> {
+  if (!Number.isInteger(classId) || classId <= 0) return false;
+  return (await query("SELECT 1 FROM classes WHERE id = $1", [classId])).length > 0;
+}
+
+/**
+ * Limits on how many accounts one network may create, so nobody can flood the site or the Main Admin's approval list.
+ * Teachers have a much lower limit (there is no access code for them): per IP and for the whole site, per day.
+ * Returns an error message, or null if allowed.
+ */
+export async function checkCreationLimits(type: AccountType, ip: string): Promise<string | null> {
+  if (type === "teacher") {
+    const day = 24 * 60 * 60;
+    const perIp = await consumeRateLimit(`register:teacher:ip:${ip}`, LIMITS.teacherRegisterPerIp, day);
+    const global = await consumeRateLimit("register:teacher:global", LIMITS.teacherRegisterGlobal, day);
+    if (!perIp || !global) return "Too many teacher requests were sent from this network today. Please try again tomorrow, or ask the Main Admin.";
+  }
+  if (!(await consumeRateLimit(`register:ok:ip:${ip}`, LIMITS.registerSuccessPerIp, WINDOW_SECONDS))) {
+    return "Too many accounts created from this network. Please try again later.";
+  }
+  return null;
+}
+
+export type NewAccount = {
+  type: AccountType;
+  name: string;
+  email: string; // already lower case
+  passwordHash: string | null; // null for a Google-only account
+  googleSub: string | null;
+  classId: number | null; // students only
+  teacherNote: string | null; // teachers only
+};
+
+/**
+ * Insert the account. A student needs a class; a teacher starts as 'pending' (never approved, never admin).
+ * Returns the new id and session version, or null if that email (or Google account) already has an account.
+ */
+export async function createAccount(account: NewAccount): Promise<{ id: number; sessionVersion: number } | null> {
+  if (account.passwordHash === null && account.googleSub === null) throw new Error("An account needs a password or a Google account.");
+  const isTeacher = account.type === "teacher";
+  if (!isTeacher && account.classId === null) throw new Error("A student needs a class.");
+  try {
+    const rows = await query<{ id: number; session_version: number }>(
+      `INSERT INTO users (email, name, password_hash, google_sub, role, teacher_status, teacher_note, class_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (email) DO NOTHING RETURNING id, session_version`,
+      [
+        account.email,
+        account.name,
+        account.passwordHash,
+        account.googleSub,
+        isTeacher ? "teacher" : "student", // the only two roles that can ever be created here
+        isTeacher ? "pending" : null,
+        isTeacher ? account.teacherNote : null,
+        isTeacher ? null : account.classId,
+      ],
+    );
+    return rows[0] ? { id: rows[0].id, sessionVersion: rows[0].session_version } : null;
+  } catch (err) {
+    if ((err as { code?: string }).code === "23505") return null; // the Google account is already linked to someone
+    throw err;
+  }
+}

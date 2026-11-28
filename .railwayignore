@@ -1,0 +1,36 @@
+# What `railway up` must NEVER upload. (It also skips everything in .gitignore; this file repeats the
+# important rules on purpose, so a mistake in one file cannot leak anything. Verify on deploy day with
+# the "check what will be uploaded" step in README.md.)
+
+# --- secrets ---
+.env
+.env.*
+*.pem
+*.key
+
+# --- copies of your data ---
+backups/
+*.dump
+*.sql.gz
+
+# --- big or copyrighted past-paper material (keep it on your Mac) ---
+Topical*/
+*.docx
+*Mark_Scheme*
+*Mark Scheme*
+*Past_Paper*
+*past-paper*
+*.pdf
+
+# --- things Railway builds itself ---
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# --- load-test output, zips of old releases, system files ---
+load-test/results/
+*.zip
+*.log
+.DS_Store
