@@ -1,5 +1,5 @@
 "use server";
-// Main Admin only: approve / reject / deactivate teachers. (Every approved teacher sees every class, so there is nothing to assign.)
+// Hakimov only: approve / reject / deactivate teachers. (Every approved teacher sees every class, so there is nothing to assign.)
 // EVERY action calls requireAdmin() as its very first line, so a student, a teacher (even an approved one) or a
 // logged-out visitor who calls these directly is turned away before anything is read from the form.
 // The ids are only pointers: the real checks (is this a teacher? is this move allowed?) happen in lib/admin/teachers.ts.

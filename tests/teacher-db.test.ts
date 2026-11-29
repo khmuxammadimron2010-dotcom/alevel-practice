@@ -20,7 +20,7 @@ vi.mock("@/lib/auth", () => ({
     if (session.role !== "admin") throw new Error("REDIRECTED_AWAY"); // the real one redirects a student to /dashboard
     return { id: session.id, email: "teacher@example.com", name: "Teacher", role: "admin", classId: null, className: null, mustChangePassword: false };
   },
-  // requireStaff (the Main Admin or an approved teacher) is mocked as the Main Admin here: this file tests the Main Admin's view.
+  // requireStaff (the Hakimov or an approved teacher) is mocked as the Hakimov here: this file tests the Hakimov's view.
   // The teacher side (approval, what a teacher may and may not do) has its own tests in tests/teachers-db.test.ts with the REAL guards.
   requireStaff: async () => {
     if (session.role !== "admin") throw new Error("REDIRECTED_AWAY");

@@ -21,7 +21,7 @@ export async function importTopicalPack(
   subjectId: number,
   level: "AS" | "A2",
   questions: PackQuestion[],
-  ownerId: number, // the Main Admin who imports it: new questions are owned by them (existing questions keep their owner)
+  ownerId: number, // the Hakimov who imports it: new questions are owned by them (existing questions keep their owner)
 ): Promise<PackImportSummary> {
   return withTransaction(async (client) => {
     const counters = { newTopics: 0 };

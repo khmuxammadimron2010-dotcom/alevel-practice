@@ -99,7 +99,7 @@ export type ReviewAnswer = {
   originalFeedback: string | null;
   originalMarkedBy: "code" | "ai" | null;
   overriddenAt: Date | null;
-  overriddenByName: string | null; // which teacher (or the Main Admin) changed the mark
+  overriddenByName: string | null; // which teacher (or the Hakimov) changed the mark
   reviewedAt: Date | null; // "reviewed, AI mark kept"
   reviewedByName: string | null;
   // The OFFICIAL marking scheme: teacher only.

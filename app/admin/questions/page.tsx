@@ -10,7 +10,7 @@ import { AssignBox } from "./AssignBox";
 type SearchParams = { subject?: string; topic?: string; level?: string; type?: string; q?: string; owner?: string; page?: string };
 
 // Staff: list of all questions, with filters and an Owner column. Upload / add / edit start from here. A teacher can edit only the
-// questions they own; the Main Admin can edit all of them and also gets the "Assign questions" box (the action checks again).
+// questions they own; the Hakimov can edit all of them and also gets the "Assign questions" box (the action checks again).
 export default async function QuestionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const staff = await requireStaff();
   const isAdmin = staff.role === "admin";
@@ -142,7 +142,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
                   <td>{r.maxMarks}</td>
                   <td>{r.text.length > 140 ? `${r.text.slice(0, 140)}…` : r.text}</td>
                   <td>{r.ownerName ? `${r.ownerName}${r.ownerId === staff.id ? " (you)" : ""}` : <span className="muted">No owner</span>}</td>
-                  {/* The Main Admin edits everything; a teacher only the questions they own. */}
+                  {/* The Hakimov edits everything; a teacher only the questions they own. */}
                   <td>{isAdmin || r.ownerId === staff.id ? <Link href={`/admin/questions/${r.id}/edit`}>Edit</Link> : <span className="muted">View only</span>}</td>
                 </tr>
               ))}

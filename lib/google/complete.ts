@@ -145,7 +145,7 @@ async function finishLogin(profile: GoogleProfile): Promise<Completion> {
 }
 
 async function finishRegister(profile: GoogleProfile, row: StateRow, ip: string): Promise<Completion> {
-  if (profile.email === env.adminEmail) throw new GoogleSignInError("admin"); // nobody registers as the Main Admin
+  if (profile.email === env.adminEmail) throw new GoogleSignInError("admin"); // nobody registers as the Hakimov
   const type = row.account_type;
   if (type !== "student" && type !== "teacher") throw new GoogleSignInError("state");
   if (type === "student" && (row.class_id === null || !(await classExists(row.class_id)))) throw new GoogleSignInError("state");

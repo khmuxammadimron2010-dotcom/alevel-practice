@@ -3,7 +3,7 @@ import { requireStaff } from "@/lib/auth";
 import { listClassesWithCounts } from "@/lib/admin/classes";
 import { AddClassForm, ClassRow } from "./ClassForms";
 
-// Main Admin: create and rename the classes students will tick when they register.
+// Hakimov: create and rename the classes students will tick when they register.
 // A teacher sees every class, read-only (they cannot create or rename classes).
 export default async function ClassesPage() {
   const staff = await requireStaff();
@@ -31,7 +31,7 @@ export default async function ClassesPage() {
         <h2>{isAdmin ? "Your classes" : "All classes"}</h2>
         {classes.length === 0 ? (
           <p className="muted">
-            {isAdmin ? "No classes yet. Add your first one above, then students can register." : "No classes yet. The Main Admin creates them."}
+            {isAdmin ? "No classes yet. Add your first one above, then students can register." : "No classes yet. The Hakimov creates them."}
           </p>
         ) : (
           <table className="table">

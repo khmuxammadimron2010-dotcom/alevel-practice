@@ -3,9 +3,12 @@ import Link from "next/link";
 import { getCurrentUser, isBlockedTeacher } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { SnowField } from "@/components/SnowField";
 import "./globals.css";
 
 const SCHOOL = "Dombit International School";
+// Falling-snow season (styling only). Set to "" after the holidays to switch the snow off everywhere.
+const SEASON = "newyear";
 
 // Runs in <head>, BEFORE the page paints, so a visitor who chose dark never sees a flash of light colours.
 // First-time visitors get LIGHT (nothing is set). localStorage may be blocked, so it is wrapped in try/catch.
@@ -34,11 +37,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     // suppressHydrationWarning: the script below changes <html data-theme> before React starts (on purpose).
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-season={SEASON || undefined} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
+        {/* Mouse-reactive canvas snow, only while SEASON is set. */}
+        {SEASON ? <SnowField /> : null}
         {/* Keyboard users can jump past the menu straight to the page content (shown only while it has focus). */}
         <a href="#main" className="ui-skip-link">
           Skip to content

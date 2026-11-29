@@ -65,6 +65,7 @@ other file and never paste `.env` into a chat.
 | `SESSION_SECRET` | yes | 32+ random characters; signs the login cookie. Changing it logs everybody out |
 | `STUDENT_ACCESS_CODE` | yes | The class code students type to register |
 | `ADMIN_EMAIL` | yes | The teacher's login email |
+| `ADMIN_NAME` | optional | The name shown for the admin before "Log out" (default `Teacher`). If set, an existing admin account is renamed to it at start-up (name only) |
 | `ADMIN_PASSWORD` | yes | The teacher's first password (used only when the account is first created) |
 | `ANTHROPIC_API_KEY` | for AI marking | Claude API key. Without it, tests wait in the queue |
 | `MARKING_MODEL` | optional | Default `claude-sonnet-5-5` |
@@ -99,14 +100,14 @@ pointing a throwaway copy at a fake AI).
 ### Teachers and Google sign-in
 
 **Teachers.** On the register page a person chooses "I am a student" or "I am a teacher". A teacher needs no class code, but
-the account is **pending** until the Main Admin (the account from `ADMIN_EMAIL`) approves it on **Admin -> Teachers**. An approved
+the account is **pending** until the Hakimov (the account from `ADMIN_EMAIL`) approves it on **Admin -> Teachers**. An approved
 teacher sees **every class and every student** (names, emails, results, attempts, progress charts, the review list), can review
 and override marks for any student (the page records which teacher changed a mark and when, and keeps the original AI mark), and
 can add and edit **their own questions** and upload CSV files. A teacher cannot approve teachers, create or rename classes or
 subjects, reset passwords, move students or change roles.
 
 **Question owners.** Every question has an owner: the person who added or uploaded it (questions that existed before owners were
-introduced start with no owner). A teacher can edit only their own questions; the Main Admin can edit all of them. The Main Admin
+introduced start with no owner). A teacher can edit only their own questions; the Hakimov can edit all of them. The Hakimov
 can hand questions to a teacher with the **Assign questions** box on **Admin -> Questions**: choose an approved teacher, choose
 "all questions", "only questions with no owner" or "only the current filtered list", press **Check how many will change**, read the
 number, and confirm. Ownership only records who owns a question; it changes nothing students see and no mark or result. It works
@@ -132,7 +133,7 @@ the same on the live site.
 How it behaves: Google only tells the site who the person is (a verified email). **Log in:** an existing account with that
 email is signed in (the first time, the Google account is linked to it); with no account yet the person is sent to register.
 **Register:** the student/teacher choice, the class and the class access code are checked first, then the account is created
-after Google returns; a teacher made this way is also pending. Google can never log anyone into the Main Admin account.
+after Google returns; a teacher made this way is also pending. Google can never log anyone into the Hakimov account.
 
 ### Folders you may meet
 
@@ -420,7 +421,7 @@ settings. The word is the state of the AI marking worker on that server:
 | `off` | The worker is not running (`RUN_WORKER=0`, or no `ANTHROPIC_API_KEY`) | Finished tests wait safely in the queue. Set the key / `RUN_WORKER`, restart |
 | `stopped` | Something needs fixing and it will not restart by itself | Check `ANTHROPIC_API_KEY`, Anthropic billing, then the server log (`MARKING IS STOPPED`). Fix, restart |
 
-The Main Admin dashboard (`/admin`) shows the same state with the next step, refreshes itself every 10 seconds, shows
+The Hakimov dashboard (`/admin`) shows the same state with the next step, refreshes itself every 10 seconds, shows
 "Last updated hh:mm:ss UTC" (if that time stops moving, the page or the server is stuck), and turns amber at 80% of the
 daily AI token cap and red at 100%.
 
@@ -441,6 +442,8 @@ daily AI token cap and red at 100%.
 - Never upload `Topical 2021-2025/` or any past paper. The site must stay private behind the class access code.
 
 ## C. Pages feel slow? Check the database location first
+
+**Judge speed only on the production build.** `npm run dev` compiles each page when you first open it and ships unminified React, so it is many times slower than the real site. Measure with `npm run build && COOKIE_SECURE=0 npm start` (the `COOKIE_SECURE=0` is only for plain http on your own computer). A Neon database in another region than the host, or a free-tier Neon database that has gone to sleep, adds roughly 100-1000 ms to a page whatever the code does.
 
 With a remote database (Neon) the slow part of a page is the network, not the SQL: every wait for the database costs one round trip, and the app is built to wait as few times as possible (`tests/navigation-speed.test.ts` counts it). What the code cannot fix:
 

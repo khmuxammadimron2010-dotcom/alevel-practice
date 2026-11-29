@@ -10,7 +10,7 @@ type SearchParams = { class?: string; q?: string; page?: string };
 // Admin: every registered student, with a class filter and a name/email search,
 // their tests finished and average score. Each name opens the student's own page (chart + attempts).
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const staff = await requireStaff(); // the Main Admin and every approved teacher see every student
+  const staff = await requireStaff(); // the Hakimov and every approved teacher see every student
   const params = await searchParams;
 
   const classId = Number(params.class) > 0 ? Number(params.class) : undefined;
@@ -76,7 +76,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                   <td>{s.testsFinished}</td>
                   <td>{s.averagePercent === null ? <span className="muted">–</span> : `${s.averagePercent}%`}</td>
                   <td>{s.createdAt.toISOString().slice(0, 10)}</td>
-                  {/* The Main Admin's reset button (the action itself calls requireAdmin again; teachers do not get it). */}
+                  {/* The Hakimov's reset button (the action itself calls requireAdmin again; teachers do not get it). */}
                   {staff.role === "admin" && <td><ResetPasswordButton studentId={s.id} name={s.name} /></td>}
                 </tr>
               ))}

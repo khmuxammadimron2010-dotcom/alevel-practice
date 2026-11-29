@@ -187,7 +187,7 @@ describe("logging in with Google", () => {
     expect(await googleSubOf("bob@redteam.test")).toBe("g-bob-real");
   });
 
-  it("Google can NEVER log anyone into the Main Admin account (even with the admin's verified email), and nothing is linked", async () => {
+  it("Google can NEVER log anyone into the Hakimov account (even with the admin's verified email), and nothing is linked", async () => {
     const adminEmail = process.env.ADMIN_EMAIL as string;
     expect(await loginWith({ sub: "g-admin", email: adminEmail })).toBe("/login?google=admin");
     expect(await whoAmI()).toBeNull();
@@ -256,7 +256,7 @@ describe("registering with Google", () => {
     });
   });
 
-  it("registering with an email that already has an account is refused (it is never merged), including the Main Admin's", async () => {
+  it("registering with an email that already has an account is refused (it is never merged), including the Hakimov's", async () => {
     const start = (await startRegister({ accountType: "teacher" })) as Awaited<ReturnType<typeof startLogin>>;
     expect(await comeBack({ code: "auth-code", state: start.state }, { sub: "g-alice-2", email: "alice@redteam.test" })).toBe("/register?google=exists");
     expect(await whoAmI()).toBeNull();

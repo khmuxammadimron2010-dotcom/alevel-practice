@@ -5,7 +5,7 @@ import { STUDENT_ATTEMPTS_HEADER, csvResponse, safeFileName, studentAttemptRows 
 export const dynamic = "force-dynamic"; // always fresh numbers, never a cached copy
 
 // Staff only: one student's attempts as a CSV file (one row per attempt). A plain GET that only READS, so it changes nothing.
-// requireStaff is the very first await. An id that is not a student (a teacher, the Main Admin, nobody) is "not found".
+// requireStaff is the very first await. An id that is not a student (a teacher, the Hakimov, nobody) is "not found".
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   await requireStaff();
   const id = Number((await params).id);

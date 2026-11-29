@@ -1,4 +1,4 @@
-// A stand-in Main Admin for tests that save questions: saving a question now records WHO saved it (questions.owner_id is a real
+// A stand-in Hakimov for tests that save questions: saving a question now records WHO saved it (questions.owner_id is a real
 // foreign key to users), so these tests need a real user row to act as. It only ever touches the throw-away in-memory database
 // (tests/helpers/pglite.ts); nothing here can reach a real database.
 import { memoryDb } from "./pglite";

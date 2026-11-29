@@ -21,7 +21,7 @@ export type GoogleErrorCode =
   | "invalid" // the ID token did not pass a check (signature, issuer, audience, expiry, nonce)
   | "unverified" // Google says the email address is not verified
   | "domain" // the email's domain is not on the allowed list
-  | "admin" // Google never signs anyone into the Main Admin account
+  | "admin" // Google never signs anyone into the Hakimov account
   | "mismatch" // this email belongs to an account linked to a DIFFERENT Google account
   | "noaccount" // login: nobody has registered with this email yet
   | "exists" // register: this email already has an account
@@ -41,7 +41,7 @@ export const GOOGLE_MESSAGES: Record<GoogleErrorCode, string> = {
   invalid: "We could not confirm your Google sign-in. Please try again.",
   unverified: "Google says your email address is not verified, so we cannot use that account.",
   domain: "That Google account is not allowed here. Please use your school Google account.",
-  admin: "The Main Admin account cannot sign in with Google. Please use your email and password.",
+  admin: "The Hakimov account cannot sign in with Google. Please use your email and password.",
   mismatch: "That email address is linked to a different Google account. Please use your email and password.",
   noaccount: "No account uses that Google email yet. Please register first.",
   exists: "An account with that email already exists. Please log in instead.",

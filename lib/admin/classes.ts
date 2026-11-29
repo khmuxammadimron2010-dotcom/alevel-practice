@@ -3,7 +3,7 @@ import { query } from "../db";
 
 export type ClassWithCount = { id: number; name: string; students: number };
 
-/** Every class with its student count (the Main Admin and every approved teacher see all classes). */
+/** Every class with its student count (the Hakimov and every approved teacher see all classes). */
 export async function listClassesWithCounts(): Promise<ClassWithCount[]> {
   return query<ClassWithCount>(
     `SELECT c.id, c.name, count(u.id)::int AS students

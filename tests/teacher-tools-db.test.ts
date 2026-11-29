@@ -154,7 +154,7 @@ describe("1. CSV export", () => {
     }
   });
 
-  it("not found: an unknown class, a made-up id, and an id that is not a student (a teacher, the Main Admin)", async () => {
+  it("not found: an unknown class, a made-up id, and an id that is not a student (a teacher, the Hakimov)", async () => {
     const { GET: classCsv } = await import("@/app/admin/classes/[id]/export/route");
     const { GET: studentCsv } = await import("@/app/admin/students/[id]/export/route");
     loginAs(w.adminId);
@@ -194,7 +194,7 @@ describe("1. CSV export", () => {
 
 // =====================================================================================================================
 describe("2. the printable class report", () => {
-  it("shows the class average, the chart and every student for the Main Admin and for any approved teacher", async () => {
+  it("shows the class average, the chart and every student for the Hakimov and for any approved teacher", async () => {
     const { default: Print } = await import("@/app/admin/classes/[id]/print/page");
     for (const id of [w.adminId, tA]) {
       loginAs(id);

@@ -28,6 +28,12 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // The logo is the same on every page. Without this Next sends max-age=0, so the browser re-asks for the
+        // 62 KB file on every page view. One week is safe: the file only changes when the school sends a new logo.
+        source: "/dis-logo.png",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+      },
     ];
   },
 };

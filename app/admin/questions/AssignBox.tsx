@@ -1,6 +1,6 @@
 "use client";
-// The Main Admin's "Assign questions" box (app/admin/questions/page.tsx shows it to the Main Admin only). It never touches the database:
-// it calls assignQuestionsAction, which checks on the server that the caller is the Main Admin. Two steps: "Check how many" shows
+// The Hakimov's "Assign questions" box (app/admin/questions/page.tsx shows it to the Hakimov only). It never touches the database:
+// it calls assignQuestionsAction, which checks on the server that the caller is the Hakimov. Two steps: "Check how many" shows
 // the number that WOULD change; only the second button ("Yes, give them") makes the change, and then the real number is reported.
 import { startTransition, useActionState, useState } from "react";
 import { assignQuestionsAction, type AssignState } from "@/app/actions/question-owners";
@@ -21,7 +21,7 @@ export function AssignBox({ teachers, filters, filterText, filteredTotal }: Prop
   const [state, formAction, pending] = useActionState(assignQuestionsAction, initial);
   // The form is submitted with onSubmit + startTransition (below), NOT through the form's own `action` prop: React empties a form
   // that uses that prop after every action, which wiped the chosen teacher between the "check" step and the "confirm" step. Calling the
-  // action ourselves leaves the form exactly as the Main Admin filled it. The choices are also kept in state.
+  // action ourselves leaves the form exactly as the Hakimov filled it. The choices are also kept in state.
   const [teacherId, setTeacherId] = useState("");
   const [scope, setScope] = useState<"unowned" | "all" | "filtered">("unowned");
   // A preview is only valid for the exact teacher and scope it was made for; change either and it disappears.
@@ -29,7 +29,7 @@ export function AssignBox({ teachers, filters, filterText, filteredTotal }: Prop
 
   return (
     <details className="scheme-box" open={Boolean(state.preview || state.done || state.error)}>
-      <summary>Assign questions to a teacher (Main Admin only)</summary>
+      <summary>Assign questions to a teacher (Hakimov only)</summary>
       {teachers.length === 0 ? (
         <p className="muted">There are no approved teachers yet. Approve a teacher on the Teachers page first.</p>
       ) : (

@@ -78,7 +78,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
  * Register with an email and a password, as a student or as a teacher.
  *  - student: name, email, password, class and the class access code (as before).
  *  - teacher: name, email, password and an optional note. No access code, so teachers have a low per-IP limit, and the
- *    account starts as PENDING: it can use nothing until the Main Admin approves it.
+ *    account starts as PENDING: it can use nothing until the Hakimov approves it.
  * Only the "accountType" field is read to choose between the two; any role / status / admin field the browser adds is ignored.
  */
 export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {

@@ -1,5 +1,5 @@
-// Teacher accounts, from the Main Admin's side: who is waiting, approve / reject / deactivate, and which classes
-// each teacher may see. Only the Main Admin's pages and actions may call the functions that change anything
+// Teacher accounts, from the Hakimov's side: who is waiting, approve / reject / deactivate, and which classes
+// each teacher may see. Only the Hakimov's pages and actions may call the functions that change anything
 // (every action calls requireAdmin first). Never selects a password hash.
 import { query } from "../db";
 import { listClassesWithCounts, type ClassWithCount } from "./classes";

@@ -202,7 +202,7 @@ describe("14a. what can be reached from the internet: static checks (live HTTP c
     expect(routes).toEqual(["admin/classes/[id]/export/route.ts", "admin/questions/[id]/scheme-image/route.ts", "admin/questions/import-pack/upload/route.ts", "admin/questions/template/route.ts", "admin/students/[id]/export/route.ts", "api/attempts/[id]/status/route.ts", "api/health/route.ts", "api/question-images/[id]/route.ts", "auth/google/callback/route.ts"]);
     for (const r of routes) expect(read(`app/${r}`), r).not.toMatch(/readFile|readdir|createReadStream|fs\./);
     // every route under admin/ must ask "is this the teacher?" before it does anything else (GET and POST alike)
-    for (const r of routes.filter((x) => x.startsWith("admin/"))) { // (requireStaff = Main Admin or an APPROVED teacher)
+    for (const r of routes.filter((x) => x.startsWith("admin/"))) { // (requireStaff = Hakimov or an APPROVED teacher)
       const src = read(`app/${r}`);
       const handlers = src.match(/export async function (GET|POST|PUT|PATCH|DELETE)\([^)]*\)[^{]*\{\s*\n?\s*((?:const \w+ = )?await require(?:Admin|Staff)\(\))?/g) ?? [];
       expect(handlers.length, r).toBeGreaterThan(0);

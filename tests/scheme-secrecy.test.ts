@@ -299,7 +299,7 @@ describe("teacher accounts and Google sign-in: the scheme still never reaches st
     }
   });
 
-  it("only the Main Admin may use the admin-only files, and only these shared files accept an approved teacher (requireStaff)", () => {
+  it("only the Hakimov may use the admin-only files, and only these shared files accept an approved teacher (requireStaff)", () => {
     const staffShared = [
       "app/actions/questions.ts", "app/actions/review.ts", "app/admin/TeacherHome.tsx", "app/admin/page.tsx", "app/admin/attempts/[id]/page.tsx",
       "app/admin/classes/[id]/page.tsx", "app/admin/classes/[id]/export/route.ts", "app/admin/classes/[id]/print/page.tsx", "app/admin/classes/page.tsx", "app/admin/questions/[id]/edit/page.tsx",

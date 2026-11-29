@@ -9,7 +9,7 @@ type AccountType = "student" | "teacher";
 
 // The register form. At the top a two-option toggle chooses "I am a student" / "I am a teacher":
 //  - student: name, email, password, tick your class, class access code
-//  - teacher: name, email, password, and an optional note for the Main Admin (no access code; the Main Admin approves the account)
+//  - teacher: name, email, password, and an optional note for the Hakimov (no access code; the Hakimov approves the account)
 // The server decides what the account is from the toggle ONLY; it ignores any other field a browser might add.
 // "Continue with Google" is a second button in the same form: it sends the same choices (and the class + code for a student),
 // which the server checks BEFORE going to Google (see app/actions/google.ts).
@@ -74,10 +74,10 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
       ) : (
         <>
           <label>
-            What do you teach? <span className="muted">(optional, the Main Admin reads this)</span>
+            What do you teach? <span className="muted">(optional, the Hakimov reads this)</span>
             <textarea name="note" rows={3} maxLength={500} defaultValue={values?.note} />
           </label>
-          <p className="muted pub-note">A teacher account must be approved by the Main Admin before you can use the site. You do not need a class access code.</p>
+          <p className="muted pub-note">A teacher account must be approved by the Hakimov before you can use the site. You do not need a class access code.</p>
         </>
       )}
 
@@ -95,7 +95,7 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
           <p className="muted pub-note">
             {type === "student"
               ? "With Google you still need to tick your class and type the class access code above."
-              : "A teacher who signs up with Google also waits for the Main Admin's approval."}
+              : "A teacher who signs up with Google also waits for the Hakimov's approval."}
           </p>
         </>
       )}

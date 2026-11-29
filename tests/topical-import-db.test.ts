@@ -19,7 +19,7 @@ vi.mock("@/lib/auth", () => ({
     if (auth.user.role !== "admin") throw new Error("REDIRECT:/dashboard");
     return auth.user;
   },
-  // requireStaff = the Main Admin or an approved teacher; this file only plays the Main Admin and a student.
+  // requireStaff = the Hakimov or an approved teacher; this file only plays the Hakimov and a student.
   requireStaff: async () => {
     if (!auth.user) throw new Error("REDIRECT:/login");
     if (auth.user.role !== "admin") throw new Error("REDIRECT:/dashboard");

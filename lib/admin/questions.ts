@@ -11,7 +11,7 @@ import type { BlankScheme, Column, ParsedQuestion, PairScheme, QuestionType } fr
 
 export type ImportSummary = { created: number; updated: number; newTopics: number };
 
-/** Who is saving: the Main Admin may change any question; a teacher only the questions they own. */
+/** Who is saving: the Hakimov may change any question; a teacher only the questions they own. */
 export type QuestionActor = { id: number; role: "admin" | "teacher" };
 
 /** A CSV row would change a question owned by somebody else (a teacher may only change their own). `row` = spreadsheet row. */
@@ -115,7 +115,7 @@ export async function importQuestions(subjectId: number, questions: ParsedQuesti
         [topicId, q.level, q.type, q.text, optionsJson(q), q.maxMarks, q.imageUrl, actor.id, actor.role === "admin", itemsJson(q), q.blankCount],
       );
       // A NEW question is owned by the uploader. A question that already exists keeps its owner; the update above only goes through
-      // for the Main Admin or the question's own owner, otherwise no row comes back and the whole import is refused.
+      // for the Hakimov or the question's own owner, otherwise no row comes back and the whole import is refused.
       if (saved.rows.length === 0) throw new NotYourQuestionError(index + 2);
       await writeScheme(client, saved.rows[0].id, q);
       if (saved.rows[0].inserted) created++;
@@ -151,7 +151,7 @@ export async function updateQuestion(id: number, subjectId: number, q: ParsedQue
   try {
     const found = await withTransaction(async (client) => {
       // The owner is read (and the row locked) first: a teacher may only change a question they own. The update never touches
-      // owner_id, so nobody can hand a question to someone else this way (only the Main Admin's assign tool does that).
+      // owner_id, so nobody can hand a question to someone else this way (only the Hakimov's assign tool does that).
       const current = await client.query<{ owner_id: number | null }>("SELECT owner_id FROM questions WHERE id = $1 FOR UPDATE", [id]);
       if (current.rows.length === 0) return "missing" as const;
       if (actor.role !== "admin" && current.rows[0].owner_id !== actor.id) return "forbidden" as const;
@@ -284,7 +284,7 @@ export type QuestionListRow = {
 };
 
 /**
- * The WHERE part for a set of filters (aliases: q = questions, t = topics). The question list AND the Main Admin's "assign questions"
+ * The WHERE part for a set of filters (aliases: q = questions, t = topics). The question list AND the Hakimov's "assign questions"
  * tool both use this, so "the current filtered list" means exactly what is on the screen. Values are parameters, never pasted in.
  */
 export function questionWhere(filters: Omit<QuestionFilters, "page">, params: unknown[] = []): { whereSql: string; params: unknown[] } {

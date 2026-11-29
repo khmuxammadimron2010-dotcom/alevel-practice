@@ -49,7 +49,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
             <MoveClassForm studentId={student.id} classId={student.classId} classes={classes.map((c) => ({ id: c.id, name: c.name }))} />
           </>
         ) : (
-          // Only the Main Admin moves students between classes.
+          // Only the Hakimov moves students between classes.
           <p className="muted">In: {student.className ?? "no class"}.</p>
         )}
       </div>

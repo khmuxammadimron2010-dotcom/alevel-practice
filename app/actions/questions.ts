@@ -1,7 +1,7 @@
 "use server";
-// Staff actions (the Main Admin or an approved teacher): CSV upload, add one question, edit one question.
-// New questions are owned by whoever saves them. A teacher can change only questions they own; the Main Admin can change all.
-// Nothing here ever changes who owns a question (only the Main Admin's assign tool does, see app/actions/question-owners.ts).
+// Staff actions (the Hakimov or an approved teacher): CSV upload, add one question, edit one question.
+// New questions are owned by whoever saves them. A teacher can change only questions they own; the Hakimov can change all.
+// Nothing here ever changes who owns a question (only the Hakimov's assign tool does, see app/actions/question-owners.ts).
 // The subject always comes from the Subject dropdown (its id); we look the subject up
 // here on the server, so a made-up id or name from the browser cannot create a subject.
 import { revalidatePath } from "next/cache";
@@ -51,7 +51,7 @@ export async function uploadQuestionsAction(_prev: ImportState, formData: FormDa
     // A teacher's file contains a row that would change someone else's question: nothing is saved, and the row is named.
     if (err instanceof NotYourQuestionError) {
       return {
-        errors: [{ row: err.row, message: "This question already exists and belongs to someone else (or to nobody yet), so you cannot change it. Ask the Main Admin." }],
+        errors: [{ row: err.row, message: "This question already exists and belongs to someone else (or to nobody yet), so you cannot change it. Ask the Hakimov." }],
         errorCount: 1,
       };
     }

@@ -1,5 +1,5 @@
-// Question ownership from the Main Admin's side: who can be given questions, how many questions a choice would change, and the
-// change itself. Only the Main Admin's action (app/actions/question-owners.ts, requireAdmin first) calls assignQuestions.
+// Question ownership from the Hakimov's side: who can be given questions, how many questions a choice would change, and the
+// change itself. Only the Hakimov's action (app/actions/question-owners.ts, requireAdmin first) calls assignQuestions.
 //
 // Ownership ONLY records who owns a question: this file writes questions.owner_id and nothing else (not even updated_at), so
 // nothing students see, and no mark, attempt or result, is affected.
@@ -15,14 +15,14 @@ export async function listAssignableTeachers(): Promise<StaffOption[]> {
   return query<StaffOption>("SELECT id, name FROM users WHERE role = 'teacher' AND teacher_status = 'approved' ORDER BY lower(name), id");
 }
 
-/** One approved teacher by id, or null (a student, the Main Admin, a waiting / rejected / deactivated teacher, or a made-up id). */
+/** One approved teacher by id, or null (a student, the Hakimov, a waiting / rejected / deactivated teacher, or a made-up id). */
 export async function findAssignableTeacher(id: number): Promise<StaffOption | null> {
   if (!Number.isInteger(id) || id < 1) return null;
   const rows = await query<StaffOption>("SELECT id, name FROM users WHERE id = $1 AND role = 'teacher' AND teacher_status = 'approved'", [id]);
   return rows[0] ?? null;
 }
 
-/** For the owner filter on the question list: everybody who can own a question (the Main Admin and teachers). */
+/** For the owner filter on the question list: everybody who can own a question (the Hakimov and teachers). */
 export async function listOwnerOptions(): Promise<StaffOption[]> {
   return query<StaffOption>("SELECT id, name FROM users WHERE role IN ('admin', 'teacher') ORDER BY lower(name), id");
 }

@@ -149,7 +149,7 @@ describe("pre-hijack: linking Google to an account somebody else created", () =>
     expect((await w.rows("SELECT must_change_password FROM users WHERE id = $1", [w.alice]))[0].must_change_password).toBe(false);
   });
 
-  it("the Main Admin is still never linked, and keeps the password and the session (nothing is cleared)", async () => {
+  it("the Hakimov is still never linked, and keeps the password and the session (nothing is cleared)", async () => {
     const adminEmail = process.env.ADMIN_EMAIL as string;
     await w.rows("UPDATE users SET password_hash = 'keep-me' WHERE id = $1", [w.adminId]);
     const before = await userRow(adminEmail);
@@ -182,7 +182,7 @@ describe("/admin/teachers: is the teacher's email proved?", () => {
     await w.rows(
       "INSERT INTO users (email, name, password_hash, google_sub, role, teacher_status) VALUES ('g.teacher@redteam.test', 'Gina Google', NULL, 'g-gina', 'teacher', 'pending')",
     );
-    // the Main Admin's own session cookie, made the same way the site makes it
+    // the Hakimov's own session cookie, made the same way the site makes it
     const adminVersion = (await w.rows("SELECT session_version FROM users WHERE id = $1", [w.adminId]))[0].session_version as number;
     jar.cookies.set("session", createSessionToken(w.adminId, adminVersion, env.sessionSecret));
     const { default: TeachersPage } = await import("@/app/admin/teachers/page");

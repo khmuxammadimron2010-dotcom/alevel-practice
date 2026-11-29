@@ -65,7 +65,7 @@ beforeAll(async () => {
   const classId = (await rows("INSERT INTO classes (name) VALUES ('12A') RETURNING id"))[0].id as number;
   ids.ann = (await rows("INSERT INTO users (email, name, password_hash, role, class_id) VALUES ('ann@x.com', 'Ann', 'x', 'student', $1) RETURNING id", [classId]))[0].id as number;
   ids.bob = (await rows("INSERT INTO users (email, name, password_hash, role, class_id) VALUES ('bob@x.com', 'Bob', 'x', 'student', $1) RETURNING id", [classId]))[0].id as number;
-  ids.admin = await user("admin@x.com", "Main Admin", "admin");
+  ids.admin = await user("admin@x.com", "Hakimov", "admin");
   ids.teacher = await user("t@x.com", "Tia", "teacher", "teacher_status|'approved'");
   ids.pendingTeacher = await user("p@x.com", "Pat", "teacher", "teacher_status|'pending'");
   ids.mustChange = (await rows("INSERT INTO users (email, name, password_hash, role, class_id, must_change_password) VALUES ('m@x.com', 'Mo', 'x', 'student', $1, true) RETURNING id", [classId]))[0].id as number;
@@ -181,7 +181,7 @@ describe("the Help link in the top bar", () => {
     expect(await nav()).toContain('href="/help"');
   });
 
-  it("nobody else has it: logged out, Main Admin, approved teacher, waiting teacher, must-change-password student", async () => {
+  it("nobody else has it: logged out, Hakimov, approved teacher, waiting teacher, must-change-password student", async () => {
     logOut();
     expect(await nav()).not.toContain('href="/help"');
     for (const id of [ids.admin, ids.teacher, ids.pendingTeacher, ids.mustChange]) {

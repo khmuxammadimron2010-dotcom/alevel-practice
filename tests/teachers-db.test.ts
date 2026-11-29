@@ -1,6 +1,6 @@
 // Teacher accounts with approval, and what a teacher may see. REAL guards (lib/auth.ts), REAL actions, pages and routes, real
 // signed session cookies, on a throw-away in-memory Postgres. Only the web framework layer is faked (cookies, redirect).
-//  1. a teacher registers as PENDING and is blocked on every page, route and server action until the Main Admin approves
+//  1. a teacher registers as PENDING and is blocked on every page, route and server action until the Hakimov approves
 //  2. rejected and deactivated teachers are blocked the same way; approval / deactivation count on the NEXT request
 //  3. every approved teacher sees ALL classes, students, results, attempts and the review list, and can override any mark (who and when are recorded)
 //  4. a teacher cannot call approval or any other Main-Admin-only action or open any Main-Admin-only page
@@ -232,7 +232,7 @@ describe("2. a teacher who is not approved can use NOTHING", () => {
     expect(await result(approveTeacherAction, id)).toBe("done"); // a rejected teacher can be approved later
     expect(await result(rejectTeacherAction, id)).toBe("refused"); // an approved teacher is deactivated, not rejected
     expect(await result(deactivateTeacherAction, id)).toBe("done");
-    // a student, the Main Admin and a made-up id can never be "approved"
+    // a student, the Hakimov and a made-up id can never be "approved"
     for (const target of [w.alice, admin, 987654]) expect(await result(approveTeacherAction, target)).toBe("refused");
     expect(await userState(w.alice)).toMatchObject({ role: "student", teacher_status: null });
     expect(await userState(admin)).toMatchObject({ role: "admin", teacher_status: null });
@@ -364,7 +364,7 @@ describe("3. every approved teacher sees EVERY class, student, result and attemp
 });
 
 // =====================================================================================================================
-describe("4. a teacher cannot do the Main Admin's work", () => {
+describe("4. a teacher cannot do the Hakimov's work", () => {
   const ADMIN_ONLY_ACTION_FILES = ["classes", "subjects", "students", "teachers", "topical"].map((n) => `../app/actions/${n}.ts`);
   const ADMIN_ONLY_PAGES = ["subjects", "teachers", "questions/import-pack"].map((n) => `../app/admin/${n}/page.tsx`);
 
@@ -435,7 +435,7 @@ describe("5. a browser cannot make itself admin or approved", () => {
     expect((await w.rows("SELECT role, teacher_status FROM users WHERE email = 'ann@redteam.test'"))[0]).toEqual({ role: "student", teacher_status: null });
   });
 
-  it("registering with the Main Admin's email does not touch the Main Admin, and there is still exactly one admin", async () => {
+  it("registering with the Hakimov's email does not touch the Hakimov, and there is still exactly one admin", async () => {
     request.headers = { "x-forwarded-for": newIp() };
     const r = await outcome(() => registerAction({}, form({ accountType: "teacher", name: "Fake Admin", email: process.env.ADMIN_EMAIL as string, password: "Zebra-quartz-87", ...EXTRA })));
     expect(r.kind === "ok" && (r.value as { error?: string }).error).toMatch(/already exists/);

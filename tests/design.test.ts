@@ -357,7 +357,13 @@ describe("animations: CSS only, cheap, optional, and the same in both themes", (
 
   it("no JavaScript is used for decoration: the stylesheet is the only place animation is defined", () => {
     const files = [...filesUnder("app", /\.tsx?$/), ...filesUnder("components", /\.tsx?$/)];
-    const offenders = files.filter((f) => /requestAnimationFrame|\.animate\(|IntersectionObserver|animation-play-state/.test(read(f)));
+    // approved exception: wind-reactive snow (one file, canvas drawing; see CLAUDE.md "Motion")
+    const RAF_ALLOWED = ["components/SnowField.tsx"];
+    const offenders = files.filter((f) => {
+      const src = read(f);
+      if (/\.animate\(|IntersectionObserver|animation-play-state/.test(src)) return true;
+      return /requestAnimationFrame/.test(src) && !RAF_ALLOWED.includes(f);
+    });
     expect(offenders).toEqual([]);
   });
 });

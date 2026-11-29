@@ -9,7 +9,13 @@ import { cleanupOldAttempts } from "./rate-limit";
 async function bootstrapAdmin(): Promise<void> {
   const email = env.adminEmail;
   const existing = await query("SELECT id FROM users WHERE email = $1", [email]);
-  if (existing.length > 0) return; // never overwrite: a changed password stays changed
+  if (existing.length > 0) {
+    // Never overwrite the password: a changed password stays changed. Only the display NAME follows ADMIN_NAME when it is set.
+    if (env.adminNameIsSet) {
+      await query("UPDATE users SET name = $1 WHERE email = $2 AND role = 'admin' AND name <> $1", [env.adminName, email]);
+    }
+    return;
+  }
 
   if (env.adminPassword.length < 8) {
     throw new Error("ADMIN_PASSWORD must be at least 8 characters long.");
@@ -18,8 +24,8 @@ async function bootstrapAdmin(): Promise<void> {
   // ON CONFLICT DO NOTHING: if two servers start together, only one insert wins.
   await query(
     `INSERT INTO users (email, name, password_hash, role)
-     VALUES ($1, 'Teacher', $2, 'admin') ON CONFLICT (email) DO NOTHING`,
-    [email, hash],
+     VALUES ($1, $3, $2, 'admin') ON CONFLICT (email) DO NOTHING`,
+    [email, hash, env.adminName],
   );
   console.log(`[startup] created admin account ${email}`);
 }

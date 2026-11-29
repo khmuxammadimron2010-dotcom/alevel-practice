@@ -71,6 +71,10 @@
 
   /* past-paper pictures keep a WHITE frame in both themes (they are never inverted or filtered) */
   --picture-frame: #ffffff;
+  /* New Year snowfall flakes: white with a soft violet halo so they show on the pale page */
+  --snow: #ffffff;
+  --snow-soft: rgba(98, 54, 151, 0.38);
+  --flake: #a98fd6; /* falling snowflakes: soft violet so they show on the pale page */
   /* the logo sits on this tile: nothing in light mode, a pale rounded badge in dark mode */
   --tile-bg: transparent;
   --tile-pad: 0;
@@ -125,6 +129,9 @@
   --warning-border: #8a6420;
 
   --picture-frame: #ffffff;
+  --snow: #f6f1ff;
+  --snow-soft: rgba(201, 176, 247, 0.32);
+  --flake: #f6f1ff; /* falling snowflakes: pale, bright on the dark page */
   --tile-bg: #f4eefc;
   --tile-pad: 0.3rem;
   --tile-pad-lg: 0.9rem;
@@ -759,7 +766,8 @@ form.pub-form p.error::before { content: "!"; flex: none; display: inline-flex; 
 .stu-empty p { margin: 0; max-width: 32rem; }
 
 /* ----- subject cards ----- */
-.stu-subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.9rem; margin-top: 0.8rem; }
+.stu-subjects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; margin-top: 0.8rem; } /* 3 subjects per row; new subjects fill the next row down */
+@media (max-width: 900px) { .stu-subjects { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* tablets: 2 per row (phones: 1, further down) */
 .stu-subject { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; padding: 1.1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); text-decoration: none; color: inherit; transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), border-color 0.2s; }
 .stu-subject:hover { color: inherit; }
 .stu-subject-name { font-size: 1.1rem; font-weight: 800; color: var(--heading); overflow-wrap: anywhere; }
@@ -919,7 +927,7 @@ main > :nth-child(n + 5) { animation-delay: 0.2s; }
 /* ===== BEAUTIFY:CHARTS:END ===== */
 
 /* ===== BEAUTIFY:ADMIN:START (owned by one agent, edit only inside this block) ===== */
-/* The two admin dashboards (Main Admin: app/admin/page.tsx, teacher: app/admin/TeacherHome.tsx). Every colour is var(--role). */
+/* The two admin dashboards (Hakimov: app/admin/page.tsx, teacher: app/admin/TeacherHome.tsx). Every colour is var(--role). */
 .adm-page { display: grid; gap: 1.1rem; }
 .adm-page > .section { margin-top: 0; }
 .adm-card, .adm-group { min-width: 0; }
@@ -1042,3 +1050,102 @@ input.qt-blank { display: inline-block; width: 9rem; min-width: 5.5rem; max-widt
   .qt-letter { min-width: 3rem; min-height: 3rem; }
 }
 /* ===== BEAUTIFY:QUESTIONS:END ===== */
+
+/* ===== BEAUTIFY:SNOWFALL:START (owned by one agent, edit only inside this block) ===== */
+/* Snowfall: scoped to :root[data-season="newyear"] (SEASON in app/layout.tsx; empty = off). Three fixed layers sit BEHIND
+   the page (z-index -1, no pointer events); each tiles a flake pattern and slides down exactly one tile per loop, so it
+   repeats seamlessly. Only transform is animated. The page background moves from body to html so the layers show. */
+:root[data-season="newyear"] { background-image: radial-gradient(60rem 26rem at 8% -8rem, var(--bg-glow), transparent 72%), radial-gradient(46rem 22rem at 100% -4rem, var(--bg-glow-2), transparent 70%); background-repeat: no-repeat; }
+:root[data-season="newyear"] body { background: transparent; }
+:root[data-season="newyear"]::before,
+:root[data-season="newyear"] body::before,
+:root[data-season="newyear"] body::after {
+  position: fixed; top: 0; left: -40px; right: -40px; z-index: -1; pointer-events: none; user-select: none; will-change: transform;
+  color: var(--flake); font-variant-emoji: text; white-space: pre-line; text-align: justify; text-align-last: justify; overflow: hidden; }
+/* far, slow, big: real snowflake characters, a few per line; text-align-last: justify spreads each line across the
+   screen width, and 3 identical stacked tiles of 960px let the loop slide exactly one tile (seamless). */
+:root[data-season="newyear"]::before { font-size: 2.6rem; line-height: 120px; opacity: 0.55; animation: snow-fall-slow 46s linear infinite;
+  content: "\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E"; }
+/* middle */
+:root[data-season="newyear"] body::before { font-size: 1.7rem; line-height: 80px; opacity: 0.7; animation: snow-fall-mid 28s linear infinite;
+  content: "\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E"; }
+/* near, fast, small */
+:root[data-season="newyear"] body::after { font-size: 1.1rem; line-height: 60px; opacity: 0.85; animation: snow-fall-fast 17s linear infinite;
+  content: "\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E"; }
+@keyframes snow-fall-slow { 0% { transform: translate3d(0, -960px, 0); } 50% { transform: translate3d(24px, -480px, 0); } 100% { transform: translate3d(0, 0, 0); } }
+@keyframes snow-fall-mid { 0% { transform: translate3d(0, -960px, 0); } 50% { transform: translate3d(-18px, -480px, 0); } 100% { transform: translate3d(0, 0, 0); } }
+@keyframes snow-fall-fast { 0% { transform: translate3d(0, -960px, 0); } 50% { transform: translate3d(12px, -480px, 0); } 100% { transform: translate3d(0, 0, 0); } }
+/* phones: fewer flakes (only the middle layer), cheaper to draw */
+@media (max-width: 640px) {
+  :root[data-season="newyear"]::before,
+  :root[data-season="newyear"] body::after { display: none; }
+}
+/* reduced motion: still flakes, nothing moves */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-season="newyear"]::before,
+  :root[data-season="newyear"] body::before,
+  :root[data-season="newyear"] body::after { animation: none; will-change: auto; }
+}
+/* printing: no snow */
+@media print {
+  :root[data-season="newyear"]::before,
+  :root[data-season="newyear"] body::before,
+  :root[data-season="newyear"] body::after { display: none; }
+}
+/* Canvas snow (components/SnowField.tsx): flakes react to the mouse. While it is mounted it sets data-snow="canvas" on
+   <html>, which hides the pure-CSS layers above (they stay as the no-JavaScript fallback). Never takes clicks or focus. */
+.snow-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+:root[data-snow="canvas"]::before,
+:root[data-snow="canvas"] body::before,
+:root[data-snow="canvas"] body::after { display: none; }
+@media print { .snow-canvas { display: none; } }
+/* ===== BEAUTIFY:SNOWFALL:END ===== */
+
+/* ===== BEAUTIFY:SNOWCAPS:START (owned by one agent, edit only inside this block) ===== */
+/* Snow caps: a lumpy white drift along the top edge of the main boxes. One attribute (data-season="newyear" on <html>) turns it all off. */
+:root[data-season="newyear"] .card,
+:root[data-season="newyear"] .stu-subject,
+:root[data-season="newyear"] .adm-link,
+:root[data-season="newyear"] .pub-split { position: relative; }
+:root[data-season="newyear"] .card::after,
+:root[data-season="newyear"] .stu-subject::after,
+:root[data-season="newyear"] .adm-link::after,
+:root[data-season="newyear"] .pub-split::after {
+  content: ""; position: absolute; top: -1px; left: -1px; right: -1px; height: 16px; z-index: 1;
+  border-radius: var(--radius) var(--radius) 0 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 4px 8px at 50% 0, var(--snow) 98%, transparent 100%) 22px 0px / 61px 16px repeat-x,
+    radial-gradient(ellipse 10px 8px at 50% 0, var(--snow) 98%, transparent 100%) 0 0px / 34px 12px repeat-x,
+    radial-gradient(ellipse 8px 6px at 50% 0, var(--snow) 98%, transparent 100%) 17px 0px / 27px 10px repeat-x,
+    linear-gradient(var(--snow), var(--snow)) 0 0px / 100% 4px no-repeat,
+    radial-gradient(ellipse 4px 8px at 50% 0, var(--border-strong) 98%, transparent 100%) 22px 2px / 61px 16px repeat-x,
+    radial-gradient(ellipse 10px 8px at 50% 0, var(--border-strong) 98%, transparent 100%) 0 2px / 34px 12px repeat-x,
+    radial-gradient(ellipse 8px 6px at 50% 0, var(--border-strong) 98%, transparent 100%) 17px 2px / 27px 10px repeat-x,
+    linear-gradient(var(--border-strong), var(--border-strong)) 0 2px / 100% 4px no-repeat;
+}
+:root[data-season="newyear"] .card::before,
+:root[data-season="newyear"] .stu-subject::before,
+:root[data-season="newyear"] .adm-link::before,
+:root[data-season="newyear"] .pub-split::before {
+  content: ""; position: absolute; top: 3px; right: 22px; width: 9px; height: 9px; z-index: 2; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, var(--snow) 0 22%, transparent 24%), linear-gradient(var(--snow), var(--snow)) 50% 50% / 2px 100% no-repeat, linear-gradient(var(--snow), var(--snow)) 50% 50% / 100% 2px no-repeat;
+}
+@media (hover: hover) {
+  :root[data-season="newyear"] .card:hover::before,
+:root[data-season="newyear"] .stu-subject:hover::before,
+:root[data-season="newyear"] .adm-link:hover::before,
+:root[data-season="newyear"] .pub-split:hover::before { opacity: 0.9; transform: scale(1) rotate(45deg); transition: opacity 0.25s var(--ease), transform 0.4s var(--ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-season="newyear"] .card::before,
+:root[data-season="newyear"] .stu-subject::before,
+:root[data-season="newyear"] .adm-link::before,
+:root[data-season="newyear"] .pub-split::before { transition: none; transform: none; }
+}
+@media print {
+  :root[data-season="newyear"] .card::before, :root[data-season="newyear"] .card::after,
+  :root[data-season="newyear"] .stu-subject::before, :root[data-season="newyear"] .stu-subject::after,
+  :root[data-season="newyear"] .adm-link::before, :root[data-season="newyear"] .adm-link::after,
+  :root[data-season="newyear"] .pub-split::before, :root[data-season="newyear"] .pub-split::after { content: none; display: none; }
+}
+/* ===== BEAUTIFY:SNOWCAPS:END ===== */

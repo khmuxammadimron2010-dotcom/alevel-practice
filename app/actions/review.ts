@@ -1,5 +1,5 @@
 "use server";
-// Staff-only actions for the review tools (override a mark, or keep the AI's mark): the Main Admin, or any APPROVED teacher
+// Staff-only actions for the review tools (override a mark, or keep the AI's mark): the Hakimov, or any APPROVED teacher
 // (every class). Who did it and when is saved with the change, and the original AI mark is kept.
 // EVERY action calls requireStaff() as its very first line: a student, a logged-out visitor, or a teacher who is waiting,
 // rejected or deactivated can never get past it.

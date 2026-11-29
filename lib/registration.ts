@@ -3,7 +3,7 @@
 //
 // SECURITY: an account made here is ALWAYS a student or a teacher. The type below is a closed union written by us; there is
 // no code path that creates an admin, no code path that creates an APPROVED teacher (a new teacher is always 'pending'),
-// and nothing the browser sends (role, status, teacher_status, is_admin ...) is ever read. Only the Main Admin can approve
+// and nothing the browser sends (role, status, teacher_status, is_admin ...) is ever read. Only the Hakimov can approve
 // a teacher, from /admin/teachers.
 import crypto from "node:crypto";
 import { query } from "./db";
@@ -57,7 +57,7 @@ export async function classExists(classId: number): Promise<boolean> {
 }
 
 /**
- * Limits on how many accounts one network may create, so nobody can flood the site or the Main Admin's approval list.
+ * Limits on how many accounts one network may create, so nobody can flood the site or the Hakimov's approval list.
  * Teachers have a much lower limit (there is no access code for them): per IP and for the whole site, per day.
  * Returns an error message, or null if allowed.
  */
@@ -66,7 +66,7 @@ export async function checkCreationLimits(type: AccountType, ip: string): Promis
     const day = 24 * 60 * 60;
     const perIp = await consumeRateLimit(`register:teacher:ip:${ip}`, LIMITS.teacherRegisterPerIp, day);
     const global = await consumeRateLimit("register:teacher:global", LIMITS.teacherRegisterGlobal, day);
-    if (!perIp || !global) return "Too many teacher requests were sent from this network today. Please try again tomorrow, or ask the Main Admin.";
+    if (!perIp || !global) return "Too many teacher requests were sent from this network today. Please try again tomorrow, or ask the Hakimov.";
   }
   if (!(await consumeRateLimit(`register:ok:ip:${ip}`, LIMITS.registerSuccessPerIp, WINDOW_SECONDS))) {
     return "Too many accounts created from this network. Please try again later.";

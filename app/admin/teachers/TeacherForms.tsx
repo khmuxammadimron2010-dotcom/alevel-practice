@@ -1,5 +1,5 @@
 "use client";
-// The buttons on /admin/teachers. They only call the Main Admin's actions (app/actions/teachers.ts), which check on the
+// The buttons on /admin/teachers. They only call the Hakimov's actions (app/actions/teachers.ts), which check on the
 // server who is calling; this file never touches the database.
 import { useActionState } from "react";
 import { approveTeacherAction, deactivateTeacherAction, rejectTeacherAction, type TeacherActionState } from "@/app/actions/teachers";
@@ -20,7 +20,7 @@ const UNVERIFIED_APPROVE = (name: string) =>
 
 /** Approve / Reject / Deactivate for one teacher. */
 // `emailVerified` = Google has confirmed this teacher's email. A password sign-up never proves the email, so approving one that is
-// NOT verified shows a clear warning in the confirm step (it only warns: the Main Admin may still approve).
+// NOT verified shows a clear warning in the confirm step (it only warns: the Hakimov may still approve).
 export function TeacherStatusButton({ teacherId, name, kind, label, emailVerified = true }: { teacherId: number; name: string; kind: keyof typeof ACTIONS; label?: string; emailVerified?: boolean }) {
   const [state, formAction, pending] = useActionState(ACTIONS[kind], initial);
   const ask = kind === "approve" && !emailVerified ? UNVERIFIED_APPROVE : CONFIRM[kind];

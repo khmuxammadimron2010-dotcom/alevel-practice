@@ -108,7 +108,7 @@ describe("hard per-email ceiling", () => {
     expect(loggedIn(await login("alice@redteam.test", GOOD, "203.0.113.200"))).toBe(true); // lifts by itself
   }, 120_000);
 
-  it("the Main Admin is covered by the same rule and also recovers by itself", async () => {
+  it("the Hakimov is covered by the same rule and also recovers by itself", async () => {
     const admin = process.env.ADMIN_EMAIL as string;
     await seedCounter(`login:email:${admin}`, LIMITS.loginHardPerEmail);
     expect(loggedIn(await login(admin, "teacher-password-1", "203.0.113.50"))).toBe(false);

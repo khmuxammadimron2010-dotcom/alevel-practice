@@ -18,7 +18,7 @@ export type CurrentUser = {
   email: string;
   name: string;
   role: Role;
-  // Only teachers have a status (null for students and the Main Admin). Only "approved" may use the site.
+  // Only teachers have a status (null for students and the Hakimov). Only "approved" may use the site.
   teacherStatus: TeacherStatus | null;
   classId: number | null; // students always have one; teachers and the admin have none
   className: string | null;
@@ -26,7 +26,7 @@ export type CurrentUser = {
   mustChangePassword: boolean;
 };
 
-/** The Main Admin or an APPROVED teacher (a teacher sees every class and every student). */
+/** The Hakimov or an APPROVED teacher (a teacher sees every class and every student). */
 export type StaffUser = CurrentUser;
 
 /**
@@ -136,7 +136,7 @@ export async function requireStudent(): Promise<CurrentUser> {
   return user;
 }
 
-/** Use at the top of every page and action only the Main Admin may use (a teacher is sent to their own home). */
+/** Use at the top of every page and action only the Hakimov may use (a teacher is sent to their own home). */
 export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireUser();
   if (user.role !== "admin") redirect(homePathFor(user));
@@ -151,7 +151,7 @@ export async function requireTeacher(): Promise<CurrentUser> {
 }
 
 /**
- * The Main Admin or an APPROVED teacher. Both may see every class, student, result and attempt; what only the Main Admin may do
+ * The Hakimov or an APPROVED teacher. Both may see every class, student, result and attempt; what only the Hakimov may do
  * (approve teachers, create classes and subjects, reset passwords, move students ...) is guarded by requireAdmin instead.
  */
 export async function requireStaff(): Promise<StaffUser> {

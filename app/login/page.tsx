@@ -29,7 +29,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <h1>Log in</h1>
         <LoginForm googleEnabled={env.googleEnabled} notice={notice} />
         <p className="muted pub-switch">
-          New here? <Link href="/register">Create an account</Link> (students need the class access code; teachers are approved by the Main Admin).
+          New here? <Link href="/register">Create an account</Link> (students need the class access code; teachers are approved by the Hakimov).
         </p>
       </div>
     </div>

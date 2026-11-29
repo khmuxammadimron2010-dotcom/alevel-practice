@@ -30,7 +30,7 @@ function Who({ t }: { t: TeacherRow }) {
   );
 }
 
-// Main Admin ONLY (requireAdmin runs first; every button below calls an action that checks again).
+// Hakimov ONLY (requireAdmin runs first; every button below calls an action that checks again).
 // Waiting teachers first, then approved ones (with the classes each may see), then rejected / deactivated ones.
 export default async function TeachersPage() {
   await requireAdmin();

@@ -77,6 +77,15 @@ export const env = {
   get adminEmail() {
     return required("ADMIN_EMAIL").toLowerCase();
   },
+  // The admin's display name (shown in the header before "Log out"). Optional: default "Teacher". If it is set, the server
+  // also renames an EXISTING admin account to it at start-up (name only: never the email, password or anything else).
+  get adminName(): string {
+    const name = (process.env.ADMIN_NAME ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+    return name || "Teacher";
+  },
+  get adminNameIsSet(): boolean {
+    return (process.env.ADMIN_NAME ?? "").trim() !== "";
+  },
   get adminPassword() {
     const password = required("ADMIN_PASSWORD");
     const problem = checkPasswordStrength(password, { minLength: 10 });

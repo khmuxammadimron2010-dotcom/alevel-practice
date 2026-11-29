@@ -54,7 +54,7 @@ describe("only the teacher can reset, and passwords are never logged", () => {
   it("the reset action and the students page call requireAdmin", () => {
     expect(read("app/actions/students.ts")).toMatch(/requireAdmin\(\)/);
     // The students page is shared with teachers (who see only their own classes' students): it uses requireStaff, and only
-    // the Main Admin gets the reset button.
+    // the Hakimov gets the reset button.
     expect(read("app/admin/students/page.tsx")).toMatch(/requireStaff\(\)/);
     expect(read("app/admin/students/page.tsx")).toMatch(/staff\.role === "admin" && <td><ResetPasswordButton/);
   });

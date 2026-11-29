@@ -46,3 +46,14 @@ describe("Content-Security-Policy", () => {
     expect(await sent()).toContain("'unsafe-eval'");
   });
 });
+
+describe("static asset caching", () => {
+  it("the logo is cached for a week, and the security headers still apply to every route", async () => {
+    const rules = await nextConfig.headers!();
+    const logo = rules.find((r) => r.source === "/dis-logo.png");
+    expect(logo?.headers).toContainEqual({ key: "Cache-Control", value: expect.stringContaining("max-age=604800") });
+    expect(rules.some((r) => r.source === "/(.*)" && r.headers.some((h) => h.key === "Content-Security-Policy"))).toBe(true);
+    expect(nextConfig.poweredByHeader).toBe(false);
+    expect(nextConfig.compress).not.toBe(false);
+  });
+});

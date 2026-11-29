@@ -5,7 +5,7 @@ import { formatClock } from "@/lib/admin/dashboard";
 import { AdmIcon } from "./AdminIcons";
 import { todayLabel } from "./today-label";
 
-// A teacher's own dashboard (the same address as the Main Admin's, /admin, but only THEIR classes): how many classes and
+// A teacher's own dashboard (the same address as the Hakimov's, /admin, but only THEIR classes): how many classes and
 // students they have, how many answers wait for their review, and links to their classes and the question tools.
 // Every approved teacher sees every class and every student.
 // It checks who is calling by itself (requireStaff), not only through the page that shows it.
@@ -37,7 +37,7 @@ export async function TeacherHome() {
       {home.classes.length === 0 ? (
         <div className="card section">
           <h2>No classes yet</h2>
-          <p className="muted">There are no classes yet. The Main Admin creates them.</p>
+          <p className="muted">There are no classes yet. The Hakimov creates them.</p>
         </div>
       ) : (
         <>

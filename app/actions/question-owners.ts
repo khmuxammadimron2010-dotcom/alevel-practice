@@ -1,5 +1,5 @@
 "use server";
-// Main Admin ONLY: give questions to an approved teacher. requireAdmin() is the very first thing this action does, so a student,
+// Hakimov ONLY: give questions to an approved teacher. requireAdmin() is the very first thing this action does, so a student,
 // a teacher (even an approved one) or a logged-out visitor who calls it directly is turned away before anything is read.
 // Two steps in one action: "preview" counts how many questions WOULD change; "apply" recounts on the server (the browser's number is
 // only compared, never trusted) and then makes the change. Ownership only records who owns a question: nothing students see changes.
@@ -36,7 +36,7 @@ function filtersOf(formData: FormData): Omit<QuestionFilters, "page"> {
 }
 
 export async function assignQuestionsAction(_prev: AssignState, formData: FormData): Promise<AssignState> {
-  await requireAdmin(); // first await: Main Admin only
+  await requireAdmin(); // first await: Hakimov only
 
   const teacher = await findAssignableTeacher(Number(formData.get("teacher_id")));
   if (!teacher) return { error: "Please choose an approved teacher. Waiting, rejected and deactivated teachers cannot be given questions." };
@@ -50,7 +50,7 @@ export async function assignQuestionsAction(_prev: AssignState, formData: FormDa
   if (count === 0) return { error: `Nothing to change: ${teacher.name} already owns all of those questions (or none match).` };
   if (formData.get("step") !== "apply") return { preview: { count, teacher: teacher.name, teacherId: teacher.id, scope } };
 
-  // Apply: what the Main Admin confirmed (this teacher, this scope, this many questions) must still be exactly what is being applied.
+  // Apply: what the Hakimov confirmed (this teacher, this scope, this many questions) must still be exactly what is being applied.
   // (If they changed the teacher or the scope after the preview, or a teacher added questions in between, nothing is changed.)
   if (Number(formData.get("expected_teacher")) !== teacher.id || formData.get("expected_scope") !== scope) {
     return { error: "You changed the teacher or the questions after checking. Please check how many will change again." };

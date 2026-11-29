@@ -18,7 +18,7 @@ const number = (n: number) => n.toLocaleString("en-US");
 export default async function AdminPage() {
   const user = await requireStaff();
   // An approved teacher gets their own dashboard (only their classes). The queue, AI usage and teacher approvals below
-  // are the Main Admin's only.
+  // are the Hakimov's only.
   // Both dashboards refresh themselves every 10 seconds while they are open (components/AutoRefresh.tsx).
   if (user.role === "teacher") {
     return (
@@ -44,7 +44,7 @@ export default async function AdminPage() {
       <header className="adm-hero">
         <div className="adm-hero-text">
           <p className="adm-eyebrow">{todayLabel()}</p>
-          <h1>Main Admin</h1>
+          <h1>Hakimov</h1>
           <p className="adm-hero-line">Welcome back. Here is how Dombit International School is doing right now.</p>
           <p className="muted adm-hero-meta">Signed in as {user.email}</p>
         </div>

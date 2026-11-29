@@ -1,6 +1,6 @@
-// Question ownership and the Main Admin's "Assign questions" tool. REAL guards (lib/auth.ts), REAL actions and pages, real signed
+// Question ownership and the Hakimov's "Assign questions" tool. REAL guards (lib/auth.ts), REAL actions and pages, real signed
 // session cookies, on a throw-away in-memory Postgres (nothing real, no Anthropic, no Google).
-//  1. only the Main Admin can assign (everyone else is turned away and nothing changes)
+//  1. only the Hakimov can assign (everyone else is turned away and nothing changes)
 //  2. only to APPROVED teachers (waiting, rejected, deactivated, students, the admin and made-up ids are refused)
 //  3. each scope changes exactly the expected questions; the number is shown first and confirmed; the real number is reported
 //  4. ownership changes nothing students see, and no mark, attempt or result
@@ -61,7 +61,7 @@ function hasAssignBox(node: unknown, seen = new Set<unknown>()): boolean {
   return hasAssignBox(children, seen) || (typeof element.type === "function" && false);
 }
 
-// The layout of questions used by the scope tests (owner letters: A = teacher A, B = teacher B, M = Main Admin, - = nobody)
+// The layout of questions used by the scope tests (owner letters: A = teacher A, B = teacher B, M = Hakimov, - = nobody)
 //   physics / Motion / AS : p1 (-)  p2 (A)  p3 (-)         physics / Motion / A2 : p4 (B)
 //   physics / Waves  / AS : p5 (-)  p6 (M)                 seed (Computer Science / Binary / AS): long, short, mcq, pic  (all -)
 const START = () => ({ p1: null, p2: tA, p3: null, p4: tB, p5: null, p6: admin });
@@ -97,7 +97,7 @@ beforeEach(async () => {
 });
 
 // =====================================================================================================================
-describe("1. only the Main Admin can assign", () => {
+describe("1. only the Hakimov can assign", () => {
   const fields = () => ({ teacher_id: String(tB), scope: "all", step: "apply", expected: "99" });
 
   it("a logged-out visitor, a student and every kind of teacher are turned away; nothing changes", async () => {
@@ -124,7 +124,7 @@ describe("1. only the Main Admin can assign", () => {
     expect(src).not.toMatch(/requireStaff/);
   });
 
-  it("the Main Admin gets the assign box on /admin/questions, a teacher does not", async () => {
+  it("the Hakimov gets the assign box on /admin/questions, a teacher does not", async () => {
     const { default: Questions } = await import("@/app/admin/questions/page");
     const render = async () => ((await outcome(() => Questions({ searchParams: Promise.resolve({}) }))) as { value: unknown }).value;
     loginAs(admin);
@@ -136,10 +136,10 @@ describe("1. only the Main Admin can assign", () => {
 
 // =====================================================================================================================
 describe("2. only to APPROVED teachers", () => {
-  it("waiting, rejected and deactivated teachers, students, the Main Admin and made-up ids are refused, and nothing changes", async () => {
+  it("waiting, rejected and deactivated teachers, students, the Hakimov and made-up ids are refused, and nothing changes", async () => {
     loginAs(admin);
     const before = await owners();
-    for (const [label, id] of [["waiting", tPending], ["rejected", tRejected], ["deactivated", tDeactivated], ["a student", w.alice], ["the Main Admin", admin], ["a made-up id", 987654], ["no id", NaN]] as const) {
+    for (const [label, id] of [["waiting", tPending], ["rejected", tRejected], ["deactivated", tDeactivated], ["a student", w.alice], ["the Hakimov", admin], ["a made-up id", 987654], ["no id", NaN]] as const) {
       for (const step of ["preview", "apply"]) {
         const r = valueOf(await assign({ teacher_id: String(id), scope: "all", step, expected: "3" }));
         expect(r.error, `${label} (${step})`).toMatch(/approved teacher/);
@@ -170,7 +170,7 @@ describe("3. each scope changes exactly the expected questions", () => {
     return { preview, applied };
   }
 
-  it("'only questions with no owner' gives A exactly the questions nobody owned (B's and the Main Admin's stay)", async () => {
+  it("'only questions with no owner' gives A exactly the questions nobody owned (B's and the Hakimov's stay)", async () => {
     const { preview, applied } = await twoSteps({ teacher_id: String(tA), scope: "unowned" });
     expect(preview.preview?.count).toBe(3 + 4); // p1, p3, p5 + the four seeded questions
     expect(applied.done).toBe("Done. 7 questions now belong to terry.a.");
@@ -205,7 +205,7 @@ describe("3. each scope changes exactly the expected questions", () => {
 
     // the owner filter and the search are part of "the current filtered list" too
     const noOwnerInWaves = await twoSteps({ teacher_id: String(tA), scope: "filtered", f_topic: String(physWaves), f_owner: "none" });
-    expect(noOwnerInWaves.preview.preview?.count).toBe(1); // p5 only (p6 belongs to the Main Admin)
+    expect(noOwnerInWaves.preview.preview?.count).toBe(1); // p5 only (p6 belongs to the Hakimov)
     expect(await owners()).toMatchObject({ p5: tA, p6: admin });
     await resetOwners(START());
     expect((await twoSteps({ teacher_id: String(tA), scope: "filtered", f_q: "Question p4" })).applied.done).toBe("Done. 1 question now belongs to terry.a.");
@@ -290,7 +290,7 @@ describe("5. who owns what: new questions, imports, and the teacher edit rule", 
   const ownerByText = async (t: string) => (await w.rows("SELECT owner_id FROM questions WHERE text = $1", [t]))[0]?.owner_id as number | null | undefined;
   const updateForm = (id: number, extra: Record<string, string> = {}) => form({ id: String(id), subject_id: String(phys), topic: "Motion", level: "AS", type: "long", question: "Edited wording", max_marks: "2", marking_scheme: "one point", ...extra });
 
-  it("a question added by a teacher is owned by that teacher; one added by the Main Admin is owned by the Main Admin", async () => {
+  it("a question added by a teacher is owned by that teacher; one added by the Hakimov is owned by the Hakimov", async () => {
     loginAs(tA);
     await outcome(() => createQuestionAction({}, form({ subject_id: String(phys), topic: "Motion", level: "AS", type: "long", question: "Added by teacher A", max_marks: "2", marking_scheme: "a point" })));
     expect(await ownerByText("Added by teacher A")).toBe(tA);
@@ -325,7 +325,7 @@ describe("5. who owns what: new questions, imports, and the teacher edit rule", 
     expect(await snapshot()).toBe(before);
   });
 
-  it("the Main Admin's CSV can update any question and does NOT take it over (the owner stays)", async () => {
+  it("the Hakimov's CSV can update any question and does NOT take it over (the owner stays)", async () => {
     loginAs(admin);
     const r = await upload(csv(["Motion,A2,long,Question p4 text,5,admin changed the scheme"]));
     expect(r.kind === "ok" && (r.value as { summary?: { updated: number } }).summary?.updated).toBe(1);
@@ -333,7 +333,7 @@ describe("5. who owns what: new questions, imports, and the teacher edit rule", 
     expect((await w.rows("SELECT max_marks FROM questions WHERE id = $1", [q.p4]))[0].max_marks).toBe(5);
   });
 
-  it("the topical-pack importer records the importing Main Admin for NEW questions and leaves existing owners alone", async () => {
+  it("the topical-pack importer records the importing Hakimov for NEW questions and leaves existing owners alone", async () => {
     const png = fs.readFileSync(path.join(ROOT, "design/dis-logo.png"));
     const item = (t: string) => ({ topic: "Pack topic", text: t, maxMarks: 2, image: png, imageVersion: "v1", schemeImage: png }) as never;
     await importTopicalPack(phys, "AS", [item("Pack question one")], admin);
@@ -343,7 +343,7 @@ describe("5. who owns what: new questions, imports, and the teacher edit rule", 
     expect(await ownerByText("Pack question one")).toBe(tA);
   });
 
-  it("a teacher can edit only their OWN questions: not another teacher's, not an unowned one, not the Main Admin's", async () => {
+  it("a teacher can edit only their OWN questions: not another teacher's, not an unowned one, not the Hakimov's", async () => {
     const { default: EditPage } = await import("@/app/admin/questions/[id]/edit/page");
     loginAs(tA);
     const open = (id: number) => outcome(() => EditPage(props(String(id))));
@@ -376,7 +376,7 @@ describe("5. who owns what: new questions, imports, and the teacher edit rule", 
     expect(sql.match(/DO UPDATE\s+SET type = EXCLUDED\.type[\s\S]*?updated_at = now\(\)/)?.[0]).not.toMatch(/owner_id/); // neither does the CSV re-upload
   });
 
-  it("the Main Admin can edit any question, and the owner is not changed by an edit", async () => {
+  it("the Hakimov can edit any question, and the owner is not changed by an edit", async () => {
     loginAs(admin);
     const { default: EditPage } = await import("@/app/admin/questions/[id]/edit/page");
     expect((await outcome(() => EditPage(props(String(q.p4))))).kind).toBe("ok");

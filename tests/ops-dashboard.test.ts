@@ -98,7 +98,7 @@ describe("dashboard numbers from the database", () => {
   });
 });
 
-describe("the Main Admin page", () => {
+describe("the Hakimov page", () => {
   it("shows no cap notice at 79%", async () => {
     await useTokens(790);
     const html = await renderAdmin();
@@ -175,7 +175,7 @@ describe("a teacher's dashboard", () => {
     teacherNumbers.needsReview = 0;
     expect(await renderAdmin()).not.toContain("need review");
   });
-  it("does not show the Main Admin's queue or AI usage to a teacher", async () => {
+  it("does not show the Hakimov's queue or AI usage to a teacher", async () => {
     session.role = "teacher";
     await useTokens(900);
     const html = await renderAdmin();

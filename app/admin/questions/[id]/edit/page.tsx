@@ -6,7 +6,7 @@ import { getQuestionForEdit, getQuestionOwner, hasSchemeImage, listTopics, topic
 import { listSubjects } from "@/lib/admin/subjects";
 import { QuestionForm } from "../../QuestionForm";
 
-// Staff: edit one question and its marking scheme. The Main Admin can edit any question; a teacher only the questions they own
+// Staff: edit one question and its marking scheme. The Hakimov can edit any question; a teacher only the questions they own
 // (someone else's question is "not found" for a teacher; the save action checks again).
 export default async function EditQuestionPage({ params }: { params: Promise<{ id: string }> }) {
   const staff = await requireStaff();
@@ -27,7 +27,7 @@ export default async function EditQuestionPage({ params }: { params: Promise<{ i
     <div>
       <p><Link href="/admin/questions">← Questions</Link></p>
       <h1>Edit question #{id}</h1>
-      <p className="muted">Owner: {owner.ownerName ?? "no owner"}</p>
+      <p className="muted">Hakimov: {owner.ownerName ?? "no owner"}</p>
 
       {/* Picture questions (imported topical packs): show both pictures so the teacher can check them. */}
       {question.image_url && (

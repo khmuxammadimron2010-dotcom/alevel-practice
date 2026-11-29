@@ -204,7 +204,7 @@ describe("D. redirects and request methods (SAFE: static checks of the source)",
     expect(bad).toEqual([]);
   });
 
-  it("the only route that CHANGES anything on POST is the admin pack upload, and it checks the Main Admin before it reads the body", () => {
+  it("the only route that CHANGES anything on POST is the admin pack upload, and it checks the Hakimov before it reads the body", () => {
     const routes = walk(path.join(ROOT, "app"), (f) => f.endsWith(`${path.sep}route.ts`));
     expect(routes.length).toBeGreaterThanOrEqual(6);
     const methods = Object.fromEntries(routes.map((f) => [rel(f), [...fs.readFileSync(f, "utf8").matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => m[1]).sort()]));
@@ -278,8 +278,8 @@ describe("F. upload parsers: bombs are refused quickly (SAFE)", () => {
 // =====================================================================================================================
 
 describe("G1. (MEDIUM) a teacher account proves nothing about its email, so a stranger can be approved as a colleague", () => {
-  gap("a password sign-up as a teacher with SOMEONE ELSE'S email must not become a working staff account after the Main Admin approves the (real-looking) email", async () => {
-    // Mallory types the real colleague's address (the Main Admin sees a plausible name + email and clicks Approve).
+  gap("a password sign-up as a teacher with SOMEONE ELSE'S email must not become a working staff account after the Hakimov approves the (real-looking) email", async () => {
+    // Mallory types the real colleague's address (the Hakimov sees a plausible name + email and clicks Approve).
     jar.headers = { "x-forwarded-for": freshIp() };
     await outcome(() => registerAction({}, form({ accountType: "teacher", name: "Mrs Real Teacher", email: "mrs.real@redteam.test", password: "mallory-owns-this-1", note: "Maths, Year 12" })));
     const [teacher] = await w.rows("SELECT id FROM users WHERE email = 'mrs.real@redteam.test'");

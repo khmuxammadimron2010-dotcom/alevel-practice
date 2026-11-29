@@ -15,7 +15,7 @@ export const LIMITS = {
   // HARD ceilings (security hardening). The numbers above only slow people down: once they are reached the user sees
   // "Too many failed attempts", but a correct password still gets in from another computer. These two are different:
   // once the ceiling is reached, EVEN THE CORRECT PASSWORD is refused with the same generic "Wrong email or password."
-  // until the 15-minute window (WINDOW_SECONDS) ends by itself, so nobody (the Main Admin included) is locked out for
+  // until the 15-minute window (WINDOW_SECONDS) ends by itself, so nobody (the Hakimov included) is locked out for
   // ever. They count failures from ALL addresses, so guesses spread over many computers still run into a wall.
   //  - loginHardPerEmail: 100 wrong passwords for ONE email in 15 minutes. A real student mistyping never gets near
   //    this (the soft limit of 8 already asks them to wait); it only stops a many-address guessing attack.
@@ -30,7 +30,7 @@ export const LIMITS = {
   finishPerMinute: 30, // finish clicks per student per 60 s
   statusPerMinute: 120, // results status polls per student per 60 s
   startsPerWindow: 10, // test starts per student per 15 min
-  teacherRegisterPerIp: 5, // teacher sign-up requests per IP per DAY (they need the Main Admin's approval; no access code)
+  teacherRegisterPerIp: 5, // teacher sign-up requests per IP per DAY (they need the Hakimov's approval; no access code)
   teacherRegisterGlobal: 40, // teacher sign-up requests for the whole site per DAY (keeps the approval list readable)
   googleStartPerIp: 30, // "Continue with Google" clicks per IP per 15 min
   googleCallbackPerIp: 60, // Google sign-ins finished per IP per 15 min

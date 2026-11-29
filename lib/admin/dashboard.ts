@@ -20,7 +20,7 @@ export type DashboardStats = {
     capPercent: number | null; // whole percent of the cap used so far (null = no limit)
   };
   counts: { students: number; classes: number; subjects: number; questions: number };
-  pendingTeachers: number; // teachers who registered and wait for the Main Admin's approval
+  pendingTeachers: number; // teachers who registered and wait for the Hakimov's approval
 };
 
 /** At this share of the daily cap the dashboard shows the amber "nearly reached" notice. */
@@ -37,7 +37,7 @@ export function capStatus(totalTokens: number, cap: number | null) {
   return { capReached, capNearlyReached, capPercent: Math.floor((totalTokens * 100) / cap) as number | null };
 }
 
-/** Plain-words meaning of each marking-worker state, and what the Main Admin should check next (null = nothing to do). */
+/** Plain-words meaning of each marking-worker state, and what the Hakimov should check next (null = nothing to do). */
 export function workerAdvice(mode: "off" | "idle" | "working" | "paused" | "stopped"): { text: string; nextStep: string | null } {
   switch (mode) {
     case "off":

@@ -4,7 +4,7 @@
 import { query } from "../db";
 import { buildClassProgress, type ClassAttemptRow, type ClassProgress, type ClassStudentRow, type StudentSummary } from "../class-progress";
 
-/** A class that does not exist is "not found" (null). Every staff member (Main Admin or approved teacher) may see every class. */
+/** A class that does not exist is "not found" (null). Every staff member (Hakimov or approved teacher) may see every class. */
 export async function getClassResults(classId: number): Promise<{ id: number; name: string; progress: ClassProgress } | null> {
   const [classes, students, attempts] = await Promise.all([
     query<{ id: number; name: string }>("SELECT id, name FROM classes WHERE id = $1", [classId]),
