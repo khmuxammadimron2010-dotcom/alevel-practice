@@ -1,5 +1,5 @@
 "use client";
-// Keeps the results page up to date while marking is in progress. LIGHT on purpose, because a
+// Keeps the results page up to date while the test is waiting to be marked. LIGHT on purpose, because a
 // whole class may be waiting at once:
 //  - it asks a tiny status endpoint (one indexed query), not the whole page,
 //  - it starts at 4 s and slows down to every 30 s,

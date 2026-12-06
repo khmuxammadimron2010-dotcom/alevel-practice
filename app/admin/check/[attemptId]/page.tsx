@@ -1,0 +1,127 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireStaff } from "@/lib/auth";
+import { getCheckAccess, parseCheckId, suggestMark } from "@/lib/admin/checking";
+import { blankEntryIsRight, getAttemptForReview, MAX_FEEDBACK_CHARS, type ReviewAnswer } from "@/lib/admin/review";
+import { isAnswered, letterOf } from "@/lib/question-answer";
+import { formatDateTime } from "@/lib/format";
+import { Scheme, StructuredAnswer, teacherQuestionText, WrittenAnswer } from "../../AnswerView";
+import { CheckForm } from "./CheckForm";
+
+export const metadata = { title: "Check a test" };
+
+/** The student's answer, readable for every question type. */
+function Answer({ a }: { a: ReviewAnswer }) {
+  if (a.type === "fill_blank" || a.type === "match") return <StructuredAnswer a={a} blankIsRight={blankEntryIsRight} />;
+  if (!isAnswered(a.type, a.answer)) return <p className="your-answer">No answer</p>;
+  if (a.type === "mcq") {
+    const n = Number(a.answer);
+    const chosen = a.options?.[n];
+    return <p className="your-answer">{chosen === undefined ? "No answer" : `${letterOf(n)}. ${chosen}`}</p>;
+  }
+  return <WrittenAnswer a={a} />;
+}
+
+// Staff: mark every answer of ONE waiting test. requireStaff first; then the database decides whether this person
+// checks this subject (if not, the page is "not found", like a test that does not exist).
+export default async function CheckTestPage({ params }: { params: Promise<{ attemptId: string }> }) {
+  const staff = await requireStaff();
+  const attemptId = parseCheckId((await params).attemptId);
+  if (!attemptId) notFound();
+
+  const access = await getCheckAccess(staff.id, attemptId);
+  if (!access) notFound();
+
+  if (access.state === "done") {
+    return (
+      <div>
+        <p><Link href="/admin/check">← Tests to check</Link></p>
+        <h1>Already checked</h1>
+        <div className="card section">
+          <p>
+            This test has already been checked
+            {access.checkedByName ? ` by ${access.checkedByName}` : ""}
+            {access.checkedAt ? ` on ${formatDateTime(access.checkedAt)}` : ""}. The student can see the marks.
+          </p>
+          <p><Link href={`/admin/attempts/${attemptId}`}>Open the marked test →</Link></p>
+        </div>
+      </div>
+    );
+  }
+
+  const found = await getAttemptForReview(attemptId);
+  if (!found) notFound();
+  const { attempt, answers } = found;
+
+  return (
+    <div>
+      <p><Link href="/admin/check">← Tests to check</Link></p>
+      <h1>
+        {attempt.subject}
+        {attempt.topic ? ` - ${attempt.topic}` : ""} <span className="muted">({attempt.level ?? "AS + A2"})</span>
+      </h1>
+      <div className="card section">
+        <p>
+          <strong>{attempt.studentName}</strong>
+          {attempt.className ? ` · ${attempt.className}` : ""}
+          {access.finishedAt && <> · finished {formatDateTime(access.finishedAt)}</>}
+        </p>
+        <p className="muted">
+          Give every answer a mark. The student sees nothing until you press &quot;Finish checking and send to student&quot;.
+          Empty answers start at 0.
+        </p>
+      </div>
+
+      <CheckForm attemptId={attempt.id}>
+        {answers.map((a, i) => {
+          const suggestion = suggestMark(a);
+          const shownMark = String(a.mark ?? (isAnswered(a.type, a.answer) ? "" : "0")); // an empty answer starts at 0
+          return (
+            <section className="card question" key={a.answerId} id={`answer-${a.answerId}`}>
+              <div className="q-head">
+                <strong>Question {i + 1}</strong>
+                <span className="muted">{a.maxMarks} mark{a.maxMarks === 1 ? "" : "s"}</span>
+              </div>
+              <p className="q-text">{teacherQuestionText(a)}</p>
+              {a.imageUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={a.imageUrl} alt="Picture for this question" className="q-image" loading="lazy" />
+              )}
+
+              <p><span className="muted">Student&apos;s answer:</span></p>
+              <Answer a={a} />
+
+              <Scheme a={a} open />
+
+              <div className="review-controls">
+                {suggestion !== null && <p className="muted">The answer key suggests {suggestion} / {a.maxMarks}.</p>}
+                {/* What the boxes showed when the page was loaded (see app/actions/checking.ts). */}
+                <input type="hidden" name={`was_mark_${a.answerId}`} defaultValue={shownMark} />
+                <input type="hidden" name={`was_feedback_${a.answerId}`} defaultValue={a.feedback ?? ""} />
+                <div className="form review-form">
+                  <label>
+                    Mark for question {i + 1} <span className="muted">(a whole number from 0 to {a.maxMarks})</span>
+                    {/* A text box, so the server sees exactly what was typed (a number box would silently send nothing). */}
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      name={`mark_${a.answerId}`}
+                      defaultValue={shownMark}
+                      className="mark-input"
+                      autoComplete="off"
+                      data-mark
+                    />
+                  </label>
+                  <label>
+                    Feedback for question {i + 1} <span className="muted">(optional, the student will see it)</span>
+                    <textarea name={`feedback_${a.answerId}`} rows={2} maxLength={MAX_FEEDBACK_CHARS} defaultValue={a.feedback ?? ""} />
+                  </label>
+                </div>
+              </div>
+            </section>
+          );
+        })}
+      </CheckForm>
+    </div>
+  );
+}

@@ -10,7 +10,7 @@ const initial: AssignState = {};
 type Props = {
   teachers: { id: number; name: string }[];
   /** The list's current filters as plain text values, sent along so "the current filtered list" means what is on screen. */
-  filters: { subject: string; topic: string; level: string; type: string; q: string; owner: string };
+  filters: { subject: string; topic: string; level: string; type: string; q: string; owner: string; retired: string };
   filterText: string; // e.g. "Physics / Motion, AS" ("" = no filter)
   filteredTotal: number;
 };
@@ -72,6 +72,7 @@ export function AssignBox({ teachers, filters, filterText, filteredTotal }: Prop
           <input type="hidden" name="f_type" value={filters.type} />
           <input type="hidden" name="f_q" value={filters.q} />
           <input type="hidden" name="f_owner" value={filters.owner} />
+          <input type="hidden" name="f_retired" value={filters.retired} />
 
           {preview ? (
             <div className="card">

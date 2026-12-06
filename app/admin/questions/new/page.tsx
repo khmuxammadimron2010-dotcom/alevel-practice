@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { createQuestionAction } from "@/app/actions/questions";
-import { listTopics, topicsBySubject } from "@/lib/admin/questions";
-import { listSubjects } from "@/lib/admin/subjects";
+import { listSubjectsAndTopics, topicsBySubject } from "@/lib/admin/questions";
 import { QuestionForm } from "../QuestionForm";
 
 // Admin: add a single question (for bulk adding, use the CSV upload).
 export default async function NewQuestionPage() {
   await requireStaff();
-  const [subjects, topics] = await Promise.all([listSubjects(), listTopics()]);
+  const { subjects, topics } = await listSubjectsAndTopics();
 
   return (
     <div>

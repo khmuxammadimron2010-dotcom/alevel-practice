@@ -3,24 +3,31 @@ import Link from "next/link";
 import { getCurrentUser, isBlockedTeacher } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { SnowField } from "@/components/SnowField";
+import { Avatar } from "@/components/Avatar";
+import { avatarPropsFor } from "@/lib/avatars-view";
+import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
+import { teachersMarkEverything } from "@/lib/teacher-checking";
+import { htmlAttributes, settingsCss, siteLogoUrl } from "@/lib/site-settings";
 import "./globals.css";
 
-const SCHOOL = "Dombit International School";
-// Falling-snow season (styling only). Set to "" after the holidays to switch the snow off everywhere.
-const SEASON = "newyear";
-
 // Runs in <head>, BEFORE the page paints, so a visitor who chose dark never sees a flash of light colours.
-// First-time visitors get LIGHT (nothing is set). localStorage may be blocked, so it is wrapped in try/catch.
-// The key and values match components/ThemeToggle.tsx.
-const THEME_SCRIPT = `try{if(localStorage.getItem("dis-theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}`;
+// The visitor's own choice (localStorage "dis-theme", see components/ThemeToggle.tsx) always wins. Without one, the site's
+// default theme is used: the server writes it on <html data-default-theme="light|dark"> (from /admin/personalize).
+// localStorage may be blocked, so reading it is wrapped in try/catch. A FIXED string: nothing is ever put into it.
+// The school's own website, linked from the menu and the footer.
+const SCHOOL_WEBSITE = "https://school.dombit.uz/";
+const THEME_SCRIPT = `try{var d=document.documentElement,t=null;try{t=localStorage.getItem("dis-theme")}catch(e){}if(t==="dark"||t!=="light"&&d.getAttribute("data-default-theme")==="dark")d.setAttribute("data-theme","dark")}catch(e){}`;
 
-// Page titles read "<page> · Dombit International School" (a page without its own title just shows the school name).
+// Page titles read "<page> · <school name>" (a page without its own title just shows the school name). The name comes from
+// /admin/personalize (default "Dombit International School"); the settings are kept in memory, so this costs no query.
 // The favicon is app/icon.png, a resized copy of design/dis-logo.png (Next.js picks it up by its name).
-export const metadata: Metadata = {
-  title: { default: SCHOOL, template: `%s · ${SCHOOL}` },
-  description: `${SCHOOL}: practise AS and A Level questions and get your answers marked.`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const school = (await getEffectiveSiteSettings()).schoolName;
+  return {
+    title: { default: school, template: `%s · ${school}` },
+    description: `${school}: practise AS and A Level questions and get your answers marked.`,
+  };
+}
 
 // themeColor tints the browser bar on phones. It must be a literal colour: it is the logo's main violet
 // (the same value as --violet-600 in app/globals.css; tests/design.test.ts checks they match).
@@ -28,22 +35,29 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 // The page frame: logo + school name + navigation that depends on who is logged in, and the footer.
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const user = await getCurrentUser();
+  // Asked together: the look chosen on /admin/personalize is kept in memory, but about once a minute it is re-read from
+  // the database, and then the page must not wait for that AFTER the session lookup.
+  const [user, site] = await Promise.all([getCurrentUser(), getEffectiveSiteSettings()]);
+  const logoUrl = siteLogoUrl(site);
   // A user who must choose a new password sees no site links yet, only "Change password" and "Log out".
   // A teacher who is waiting for approval (or rejected / deactivated) sees only "Log out". (The menu is just a courtesy:
   // every page and action checks this again on the server.)
   const blocked = user !== null && isBlockedTeacher(user);
   const full = user && !user.mustChangePassword && !blocked ? user : null;
+  const checking = teachersMarkEverything(); // teachers check every test: "Tests to check" replaces the AI review list
 
   return (
     // suppressHydrationWarning: the script below changes <html data-theme> before React starts (on purpose).
-    <html lang="en" data-season={SEASON || undefined} suppressHydrationWarning>
+    // The data-* attributes (background kind, motion, corners, shadows) and the <style> below (CSS variables only) apply it.
+    <html lang="en" data-default-theme={site.defaultTheme} {...htmlAttributes(site)} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Only custom properties, built from checked settings (never from typed text: the school name is not in it). */}
+        <style id="site-settings">{settingsCss(site)}</style>
       </head>
-      <body>
-        {/* Mouse-reactive canvas snow, only while SEASON is set. */}
-        {SEASON ? <SnowField /> : null}
+      {/* suppressHydrationWarning: browser extensions (e.g. Grammarly: data-gr-ext-installed) add attributes to <body>
+          before React starts. This only ignores ATTRIBUTE differences on <body> itself, not on anything inside it. */}
+      <body suppressHydrationWarning>
         {/* Keyboard users can jump past the menu straight to the page content (shown only while it has focus). */}
         <a href="#main" className="ui-skip-link">
           Skip to content
@@ -51,29 +65,41 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="site-header">
           <div className="container header-inner">
             <Link href="/" className="brand">
-              {/* The official logo file, unchanged (public/dis-logo.png is a copy of design/dis-logo.png). */}
+              {/* The official logo file, unchanged (public/dis-logo.png is a copy of design/dis-logo.png), or the PNG the */}
+              {/* Main Admin uploaded on /admin/personalize (served by /api/site-images). */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/dis-logo.png" alt="" width={36} height={40} className="brand-logo" />
-              <span className="brand-name">{SCHOOL}</span>
+              <img src={logoUrl} alt="" width={36} height={40} className="brand-logo" />
+              <span className="brand-name">{site.schoolName}</span>
             </Link>
             <nav className="nav" aria-label="Main">
               {full?.role === "student" && <Link href="/dashboard">My tests</Link>}
               {full?.role === "student" && <Link href="/history">History</Link>}
               {full?.role === "student" && <Link href="/help">Help</Link>}
               {full?.role === "admin" && <Link href="/admin">Admin</Link>}
+              {full?.role === "admin" && checking && <Link href="/admin/check">Tests to check</Link>}
               {full?.role === "admin" && <Link href="/admin/teachers">Teachers</Link>}
               {full?.role === "teacher" && <Link href="/admin">Dashboard</Link>}
+              {full?.role === "teacher" && checking && <Link href="/admin/check">Tests to check</Link>}
+              {full && <Link href="/books">Books</Link>}
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/students">Students</Link>}
               {full?.role === "admin" && <Link href="/admin/subjects">Subjects</Link>}
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/questions">Questions</Link>}
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/classes">Classes</Link>}
-              {full?.role === "teacher" && <Link href="/admin/review">Review</Link>}
+              {full?.role === "teacher" && !checking && <Link href="/admin/review">Review</Link>}
+              {(full?.role === "student" || full?.role === "teacher") && <Link href="/profile">My profile</Link>}
               {user && !blocked && <Link href="/change-password">Change password</Link>}
+              {/* The school's own website (opens in a new tab; a plain link). */}
+              <a href={SCHOOL_WEBSITE} target="_blank" rel="noopener noreferrer">
+                School website
+              </a>
               {user ? (
                 <form action={logoutAction}>
-                  <span className="muted nav-name">
-                    {user.name}
-                    {user.className ? ` · ${user.className}` : ""}
+                  <span className="person">
+                    <Avatar {...avatarPropsFor(user, user, site)} size="sm" />
+                    <span className="muted nav-name">
+                      {user.name}
+                      {user.className ? ` · ${user.className}` : ""}
+                    </span>
                   </span>
                   <button type="submit" className="btn btn-small btn-ghost">
                     Log out
@@ -92,7 +118,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         <main id="main" className="container">{children}</main>
         <footer className="container site-footer">
-          <strong>{SCHOOL}</strong>
+          <strong>{site.schoolName}</strong>
+          <Link href="/privacy">Privacy</Link>
+          <a href={SCHOOL_WEBSITE} target="_blank" rel="noopener noreferrer">School website</a>
           <span className="ui-footer-note">Past-paper questions and mark schemes are © Cambridge University Press &amp; Assessment, used here for classroom practice.</span>
         </footer>
       </body>

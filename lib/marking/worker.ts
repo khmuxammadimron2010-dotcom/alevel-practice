@@ -1,4 +1,5 @@
-// The background marking worker. It starts with the server (unless RUN_WORKER=0) and, one attempt
+// The background marking worker. It only runs with MARKING_MODE=auto (otherwise teachers check every test).
+// It starts with the server (unless RUN_WORKER=0) and, one attempt
 // at a time and at a steady pace, sends each written answer to Claude and stores the mark.
 //
 // Reliability over speed. What happens when things go wrong:
@@ -30,6 +31,7 @@ import {
   tokensUsedToday,
   type AnswerToMark,
 } from "./queue";
+import { teachersMarkEverything } from "./mode";
 
 const IDLE_MS = 3_000; // how often an idle worker looks for new work (one tiny indexed query)
 const DEFAULT_PACE_MS = 1_000; // a calm gap between AI calls, so a class finishing together does not stampede the API
@@ -277,6 +279,11 @@ export function startMarkingWorker(): void {
   const holder = globalThis as unknown as { __markingWorkerStarted?: boolean };
   if (holder.__markingWorkerStarted) return;
 
+  if (teachersMarkEverything()) {
+    setMarkingState({ mode: "off", reason: "Teachers check every test" });
+    console.log("[marking] worker is OFF: teachers check every test (MARKING_MODE=auto turns automatic marking on).");
+    return;
+  }
   if (!env.runWorker) {
     setMarkingState({ mode: "off", reason: "RUN_WORKER=0" });
     console.log("[marking] worker is OFF (RUN_WORKER=0). Finished tests wait in the queue.");

@@ -3,10 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { getResultsForUser, type ResultRow } from "@/lib/student/attempts";
 import { describeFillAnswer, describeMatchAnswer, isAnswered, splitBlankText } from "@/lib/question-answer";
+import { teachersMarkEverything } from "@/lib/teacher-checking";
 import { ResultsPoller } from "./ResultsPoller";
 
-// Student: the marks of one finished test. MCQ and short answers are marked the moment the
-// student finishes; long answers say "marking in progress" until they are marked.
+// Student: the marks of one finished test. When teachers check the tests, the page shows the student's own answers and
+// "Waiting for your teacher" until the whole test has been checked (no mark or comment before that). With automatic
+// marking, MCQ and short answers are marked at once and long answers say "marking in progress".
 // Only the student's OWN attempt can be opened (someone else's = 404). The marking scheme
 // and the correct answers are never shown.
 function answerText(r: ResultRow): string {
@@ -43,6 +45,8 @@ export default async function ResultsPage({ params }: { params: Promise<{ attemp
   if (attempt.status === "in_progress") redirect(`/test/${attemptId}`); // not finished yet
 
   const done = attempt.status === "done";
+  const teacherChecks = teachersMarkEverything();
+  const pendingText = teacherChecks ? "Waiting for your teacher" : "Marking in progress…";
   const waiting = rows.filter((r) => r.mark === null).length;
   // Marks that are already known (instant marking), and what they are out of.
   const known = rows.filter((r) => r.mark !== null);
@@ -64,6 +68,15 @@ export default async function ResultsPage({ params }: { params: Promise<{ attemp
             <p className="big-score">
               {attempt.totalMark} / {attempt.maxTotal}{" "}
               <span className="muted">({Math.round((100 * attempt.totalMark) / attempt.maxTotal)}%)</span>
+            </p>
+          </>
+        ) : teacherChecks ? (
+          <>
+            <h2 className="pulse">Waiting for your teacher</h2>
+            <p>You have handed in this test. Your teacher will check every answer.</p>
+            <p className="muted">
+              Your score and your teacher&apos;s comments will appear here when the whole test has been checked. Your own
+              answers are shown below.
             </p>
           </>
         ) : (
@@ -107,7 +120,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ attemp
           )}
 
           {r.mark === null ? (
-            <p className="result-pending">Marking in progress…</p>
+            <p className="result-pending">{pendingText}</p>
           ) : (
             <p className={r.mark === r.maxMarks ? "result-good" : r.mark === 0 ? "result-bad" : "result-part"}>
               {r.mark === r.maxMarks ? "✓" : r.mark === 0 ? "✗" : "◐"} {r.mark} / {r.maxMarks}

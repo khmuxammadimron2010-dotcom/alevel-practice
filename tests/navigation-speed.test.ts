@@ -73,6 +73,7 @@ import { createSubject } from "@/lib/admin/subjects";
 import { getAttemptForReview } from "@/lib/admin/review";
 import { listQuestions } from "@/lib/admin/questions";
 import { getTeacherHome } from "@/lib/admin/teachers";
+import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { finishAttempt } from "@/lib/marking/finish";
 import { getSubjectWithTopics } from "@/lib/student/catalog";
 import { getResultsForUser, getTestForUser, startOrResumeAttempt } from "@/lib/student/attempts";
@@ -124,17 +125,21 @@ beforeAll(async () => {
   const open = await startOrResumeAttempt(studentId, motionId, null);
   if (!open.ok) throw new Error("setup failed");
   openAttemptId = open.attemptId;
+
+  // In the real site the root layout reads the site settings first on every request (kept in memory for 60 s), so a page
+  // that also reads them (for avatars) costs NO query. Warm that memory copy here so the counts below stay the real ones.
+  await getEffectiveSiteSettings();
 });
 
 describe("each main page waits for the database as few times as possible", () => {
   // The session lookup (layout + requireStudent) is the first wave of EVERY page: one query, shared by layout and page.
   // So a page's total waiting = 1 (session) + its own waves. Limits are the numbers after the speed-up.
 
-  it("student home: session + 4 queries sent together (incl. the weak-topics list) = 2 waves, 5 queries", async () => {
+  it("student home: session + 3 queries sent together (chart and weak topics share one) = 2 waves, 4 queries", async () => {
     logIn(studentId);
     const m = await measure(() => DashboardPage());
-    // The "Topics to practise" query joins the same Promise.all, so queries go 4 -> 5 but waves stay 2.
-    expect(m).toEqual({ queries: 5, waves: 2 });
+    // The progress chart and the "Topics to practise" list are made from the same rows (one query).
+    expect(m).toEqual({ queries: 4, waves: 2 });
   });
 
   it("history: session + 1 query = 2 waves", async () => {
@@ -171,7 +176,7 @@ describe("each main page waits for the database as few times as possible", () =>
     expect(m).toEqual({ queries: 3, waves: 1 });
   });
 
-  it("log in: the 3 rate-limit lookups and the account lookup together, then one clean-up = 2 waves (was 4) before the password work", async () => {
+  it("log in: the rate-limit counters (one query) and the account lookup together = 2 queries, 1 wave; no clean-up when there is nothing to clean", async () => {
     await rows("INSERT INTO users (email, name, password_hash, role, class_id) VALUES ('c@x.com', 'Cy', $1, 'student', (SELECT id FROM classes LIMIT 1))", [await hashPassword("a-good-password-1")]);
     const form = new FormData();
     form.set("email", "c@x.com");
@@ -183,17 +188,28 @@ describe("each main page waits for the database as few times as possible", () =>
         expect((err as Error).message).toBe("REDIRECT:/dashboard");
       }
     });
-    expect(m.waves).toBeLessThanOrEqual(2);
-    // Wrong password: the lookups together, then the failure counters together.
+    expect(m).toEqual({ queries: 2, waves: 1 });
+    // Wrong password: the lookups together, then the three failure counters together.
     form.set("password", "a-wrong-password-1");
     const bad = await measure(() => loginAction({}, form));
-    expect(bad.waves).toBeLessThanOrEqual(2);
+    expect(bad).toEqual({ queries: 5, waves: 2 });
+    // The right password after a mistake also forgets the two counters of this person.
+    form.set("password", "a-good-password-1");
+    const after = await measure(async () => {
+      try {
+        await loginAction({}, form);
+      } catch (err) {
+        expect((err as Error).message).toBe("REDIRECT:/dashboard");
+      }
+    });
+    expect(after).toEqual({ queries: 4, waves: 2 });
+    expect(await rows("SELECT key FROM login_attempts WHERE key IN ('login:email:c@x.com', 'login:ip-email:10.0.0.1:c@x.com')")).toEqual([]);
   });
 
   it("teacher pages: the question list (count + page), one attempt, and a teacher's home each ask everything at once", async () => {
     const admin = await testAdmin();
     logIn(admin.id);
-    expect((await measure(() => listQuestions({ page: 1 }))).waves).toBe(1);
+    expect(await measure(() => listQuestions({ page: 1 }))).toEqual({ queries: 1, waves: 1 });
     expect((await measure(() => getAttemptForReview(doneAttemptId))).waves).toBe(1);
     expect((await measure(() => getTeacherHome())).waves).toBe(1);
   });

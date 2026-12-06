@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { updateQuestionAction } from "@/app/actions/questions";
-import { getQuestionForEdit, getQuestionOwner, hasSchemeImage, listTopics, topicsBySubject } from "@/lib/admin/questions";
-import { listSubjects } from "@/lib/admin/subjects";
+import { getQuestionForEdit, getQuestionOwner, hasSchemeImage, listSubjectsAndTopics, topicsBySubject } from "@/lib/admin/questions";
 import { QuestionForm } from "../../QuestionForm";
 
 // Staff: edit one question and its marking scheme. The Hakimov can edit any question; a teacher only the questions they own
@@ -15,10 +14,9 @@ export default async function EditQuestionPage({ params }: { params: Promise<{ i
   const owner = await getQuestionOwner(id);
   if (!owner || (staff.role !== "admin" && owner.ownerId !== staff.id)) notFound();
 
-  const [question, subjects, topics, schemeIsImage] = await Promise.all([
+  const [question, { subjects, topics }, schemeIsImage] = await Promise.all([
     getQuestionForEdit(id),
-    listSubjects(),
-    listTopics(),
+    listSubjectsAndTopics(),
     hasSchemeImage(id),
   ]);
   if (!question) notFound();

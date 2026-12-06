@@ -53,7 +53,8 @@ function colour(name: string, theme: Theme = "light"): string {
 }
 
 // Names that are not colours / roles that must exist in both themes.
-const SHARED_ONLY_IN_LIGHT = /^--(violet-|white$|radius|ease$)/;
+// (--veil, --bg-blur and --site-bg-image* are the /admin/personalize settings: the same in both themes, set by the layout's <style>)
+const SHARED_ONLY_IN_LIGHT = /^--(violet-|white$|radius|ease$|veil$|bg-blur$|site-bg-image)/;
 const roleNames = [...light.keys()].filter((n) => !SHARED_ONLY_IN_LIGHT.test(n));
 
 // --- WCAG contrast ------------------------------------------------------------------------------------------------------
@@ -210,6 +211,12 @@ describe("text is easy to read in BOTH themes: WCAG AA (4.5 : 1 for normal text)
     ["--danger", "--surface", "wrong answers, errors"],
     ["--danger", "--danger-bg", "error boxes"],
     ["--success", "--surface", "correct answers"],
+    // the /admin/personalize gradients sit right behind text that is on the bare page
+    ...(["dawn", "dusk", "lilac"] as const).flatMap((g) =>
+      (["a", "b"] as const).flatMap((stop) =>
+        (["--text", "--muted", "--heading", "--link"] as const).map((fg): [string, string, string] => [fg, `--grad-${g}-${stop}`, `${fg} on the ${g} gradient`]),
+      ),
+    ),
   ];
 
   for (const theme of themes) {
@@ -234,23 +241,28 @@ describe("the light / dark switch", () => {
   const toggle = read("components/ThemeToggle.tsx");
 
   it("a tiny script in <head> sets the theme BEFORE the page paints (no flash); first-time visitors get light", () => {
-    expect(layout).toMatch(/<head>\s*<script dangerouslySetInnerHTML=\{\{ __html: THEME_SCRIPT \}\} \/>\s*<\/head>/);
+    expect(layout).toMatch(/<head>\s*<script dangerouslySetInnerHTML=\{\{ __html: THEME_SCRIPT \}\} \/>/);
     const script = /const THEME_SCRIPT = `([^`]*)`/.exec(layout)?.[1] ?? "";
     expect(script).toContain('localStorage.getItem("dis-theme")');
     expect(script).toMatch(/^try\{.*\}catch\(e\)\{\}$/); // storage blocked: the site still works
     expect(script).toContain('setAttribute("data-theme","dark")');
     expect(script).not.toMatch(/matchMedia|prefers-color-scheme/); // default is light, not the computer's setting
-    expect(script.length).toBeLessThan(200); // tiny
+    expect(script.length).toBeLessThan(260); // tiny
     expect(layout).toContain("suppressHydrationWarning"); // the script changes <html> before React starts
   });
 
   it("the script really does what the test says (run it on a fake page)", () => {
     const script = /const THEME_SCRIPT = `([^`]*)`/.exec(layout)?.[1] ?? "";
-    const run = (stored: string | null, blocked = false) => {
+    const run = (stored: string | null, blocked = false, siteDefault: string | null = null) => {
       const attributes: Record<string, string> = {};
       const fake = {
         localStorage: { getItem: () => { if (blocked) throw new Error("blocked"); return stored; } },
-        document: { documentElement: { setAttribute: (k: string, v: string) => (attributes[k] = v) } },
+        document: {
+          documentElement: {
+            setAttribute: (k: string, v: string) => (attributes[k] = v),
+            getAttribute: (k: string) => (k === "data-default-theme" ? siteDefault : null),
+          },
+        },
       };
       new Function("localStorage", "document", script)(fake.localStorage, fake.document);
       return attributes;
@@ -259,6 +271,12 @@ describe("the light / dark switch", () => {
     expect(run("light")).toEqual({});
     expect(run("dark")).toEqual({ "data-theme": "dark" });
     expect(run(null, true)).toEqual({}); // blocked storage: no crash, light
+    // the site's default theme (/admin/personalize, written on <html data-default-theme>) applies only without an own choice
+    expect(run(null, false, "dark")).toEqual({ "data-theme": "dark" });
+    expect(run(null, true, "dark")).toEqual({ "data-theme": "dark" });
+    expect(run("light", false, "dark")).toEqual({}); // the visitor's own choice wins
+    expect(run("dark", false, "light")).toEqual({ "data-theme": "dark" });
+    expect(layout).toMatch(/data-default-theme=\{site\.defaultTheme\}/);
   });
 
   it("the button is a real <button> with a label that says what it will do, in the header of every page", () => {
@@ -357,13 +375,8 @@ describe("animations: CSS only, cheap, optional, and the same in both themes", (
 
   it("no JavaScript is used for decoration: the stylesheet is the only place animation is defined", () => {
     const files = [...filesUnder("app", /\.tsx?$/), ...filesUnder("components", /\.tsx?$/)];
-    // approved exception: wind-reactive snow (one file, canvas drawing; see CLAUDE.md "Motion")
-    const RAF_ALLOWED = ["components/SnowField.tsx"];
-    const offenders = files.filter((f) => {
-      const src = read(f);
-      if (/\.animate\(|IntersectionObserver|animation-play-state/.test(src)) return true;
-      return /requestAnimationFrame/.test(src) && !RAF_ALLOWED.includes(f);
-    });
+    // no exceptions: no canvas, no requestAnimationFrame, no Web Animations, no observers
+    const offenders = files.filter((f) => /\.animate\(|IntersectionObserver|animation-play-state|requestAnimationFrame/.test(read(f)));
     expect(offenders).toEqual([]);
   });
 });
@@ -439,15 +452,20 @@ describe("the logo is used exactly as it is, in both themes", () => {
   });
 
   it("the header, the login page and the register page show it; the school name is next to it and in the titles and footer", () => {
+    // the default logo and name live in lib/site-settings.ts; /admin/personalize can change them
+    const settingsLib = read("lib/site-settings.ts");
+    expect(settingsLib).toContain('ORIGINAL_LOGO_URL = "/dis-logo.png"');
+    expect(settingsLib).toContain('SCHOOL_NAME_DEFAULT = "Dombit International School"');
     const layout = read("app/layout.tsx");
-    expect(layout).toContain('src="/dis-logo.png"');
-    expect(layout).toContain('const SCHOOL = "Dombit International School"');
-    expect(layout).toMatch(/template:\s*`%s · \$\{SCHOOL\}`/);
-    expect(layout).toMatch(/<span className="brand-name">\{SCHOOL\}<\/span>/);
-    expect(layout).toMatch(/<footer[\s\S]*\{SCHOOL\}[\s\S]*Cambridge University Press/);
+    expect(layout).toMatch(/<img src=\{logoUrl\}[^>]*className="brand-logo"/);
+    expect(layout).toMatch(/const logoUrl = siteLogoUrl\(site\)/);
+    expect(layout).toMatch(/template:\s*`%s · \$\{school\}`/);
+    expect(layout).toMatch(/<span className="brand-name">\{site\.schoolName\}<\/span>/);
+    expect(layout).toMatch(/<footer[\s\S]*\{site\.schoolName\}[\s\S]*Cambridge University Press/);
     for (const page of ["app/login/page.tsx", "app/register/page.tsx"]) {
-      expect(read(page), page).toContain('src="/dis-logo.png"');
-      expect(read(page), page).toContain("Dombit International School");
+      expect(read(page), page).toMatch(/<img src=\{logoUrl\}/);
+      expect(read(page), page).toMatch(/const logoUrl = siteLogoUrl\(site\)/);
+      expect(read(page), page).toContain("{site.schoolName}");
     }
   });
 
@@ -456,7 +474,16 @@ describe("the logo is used exactly as it is, in both themes", () => {
     expect(filesUnder("components", /logo/i)).toEqual([]);
     expect(withoutComments).not.toMatch(/(?:background|content|mask|border-image)[a-z-]*\s*:[^;]*(?:logo|svg|data:)/i);
     // "mix-blend-mode: normal" blends nothing; the theme wave needs it so its two page pictures simply stack
-    expect(withoutComments).not.toMatch(/filter\s*:|backdrop-filter|invert\(|mix-blend-mode\s*:(?!\s*normal\b)|hue-rotate/);
+    // the ONE allowed filter: blur(var(--bg-blur)) on the background-photo layer (/admin/personalize), nothing else
+    const BG_PHOTO_RULE = /:root\[data-bg="photo"\] body::before\s*\{[^}]*\}/g;
+    const photoRules = withoutComments.match(BG_PHOTO_RULE) ?? [];
+    const filtered = photoRules.filter((r) => /filter\s*:/.test(r));
+    expect(filtered.length).toBe(1);
+    expect(filtered[0]).toMatch(/filter:\s*blur\(var\(--bg-blur\)\);/);
+    expect(filtered[0].replace(/filter:\s*blur\(var\(--bg-blur\)\);/, "")).not.toMatch(/filter/);
+    const rest = withoutComments.replace(BG_PHOTO_RULE, "");
+    expect(rest).not.toMatch(/filter\s*:|backdrop-filter|invert\(|mix-blend-mode\s*:(?!\s*normal\b)|hue-rotate/);
+    expect(withoutComments).not.toMatch(/backdrop-filter|invert\(|hue-rotate|grayscale\(|sepia\(|brightness\(|contrast\(/);
     for (const m of withoutComments.matchAll(/([^{}]*)\{[^{}]*mix-blend-mode[^{}]*\}/g)) expect(m[1], "blend mode outside the theme wave").toMatch(/::view-transition-(old|new)\(root\)/);
   });
 

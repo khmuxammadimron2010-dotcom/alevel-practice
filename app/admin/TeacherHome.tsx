@@ -1,17 +1,28 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { getTeacherHome } from "@/lib/admin/teachers";
+import { getCheckingSummary, listMySubjects } from "@/lib/admin/checking";
+import { teachersMarkEverything } from "@/lib/teacher-checking";
 import { formatClock } from "@/lib/admin/dashboard";
 import { AdmIcon } from "./AdminIcons";
 import { todayLabel } from "./today-label";
 
-// A teacher's own dashboard (the same address as the Hakimov's, /admin, but only THEIR classes): how many classes and
-// students they have, how many answers wait for their review, and links to their classes and the question tools.
+// A teacher's own dashboard (the same address as the Hakimov's, /admin): how many classes and students there are, how
+// many tests of their subjects wait to be checked (or, with automatic marking, how many answers wait for review), and
+// links to the classes and the question tools.
 // Every approved teacher sees every class and every student.
 // It checks who is calling by itself (requireStaff), not only through the page that shows it.
 export async function TeacherHome() {
   const user = await requireStaff();
-  const home = await getTeacherHome();
+  const checking = teachersMarkEverything();
+  const [home, summary, subjects] = await Promise.all([
+    getTeacherHome(),
+    checking ? getCheckingSummary(user.id) : null,
+    checking ? listMySubjects(user.id) : null,
+  ]);
+  // The one marking number and list this dashboard points to.
+  const waiting = summary ? summary.waiting : home.needsReview;
+  const waitingHref = summary ? "/admin/check" : "/admin/review";
 
   return (
     <div className="adm-page">
@@ -26,7 +37,19 @@ export async function TeacherHome() {
         <p className="muted dashboard-updated adm-updated">Last updated {formatClock(new Date())} (refreshes every 10 seconds)</p>
       </header>
 
-      {home.needsReview > 0 && (
+      {subjects && subjects.length === 0 && (
+        <p className="notice-amber adm-alert" role="status">Ask the Hakimov to choose your subjects.</p>
+      )}
+      {subjects && subjects.length > 0 && (
+        <section className="card adm-card adm-block">
+          <h2 className="adm-h2">Tests to check</h2>
+          <p>{waiting === 0 ? "Nothing is waiting for you." : `${waiting} finished test${waiting === 1 ? " is" : "s are"} waiting to be checked.`}</p>
+          <p className="muted">Your subjects: {subjects.map((s) => s.name).join(", ")}</p>
+          <p><Link href="/admin/check" className="btn">Open the tests to check</Link></p>
+        </section>
+      )}
+
+      {!summary && home.needsReview > 0 && (
         <p className="notice-amber adm-alert" role="status">
           <Link href="/admin/review">
             {home.needsReview} answer{home.needsReview === 1 ? "" : "s"} need{home.needsReview === 1 ? "s" : ""} review →
@@ -56,11 +79,11 @@ export async function TeacherHome() {
                 <div className="adm-stat-label muted">student{home.students === 1 ? "" : "s"}</div>
               </div>
             </div>
-            <Link href="/admin/review" className="card adm-stat adm-stat-card adm-link">
+            <Link href={waitingHref} className="card adm-stat adm-stat-card adm-link">
               <span className="adm-stat-icon"><AdmIcon name="review" /></span>
               <span className="adm-stat-body">
-                <span className="adm-stat-number">{home.needsReview}</span>
-                <span className="adm-stat-label muted">answer{home.needsReview === 1 ? "" : "s"} to review →</span>
+                <span className="adm-stat-number">{waiting}</span>
+                <span className="adm-stat-label muted">{summary ? "test" : "answer"}{waiting === 1 ? "" : "s"} to {summary ? "check" : "review"} →</span>
               </span>
             </Link>
           </div>
@@ -94,17 +117,23 @@ export async function TeacherHome() {
             <span className="adm-stat-label muted">your students (see all →)</span>
           </span>
         </Link>
-        <Link href="/admin/review" className="card adm-link">
+        <Link href={waitingHref} className="card adm-link">
           <span className="adm-stat-icon"><AdmIcon name="review" /></span>
           <span className="adm-link-body">
-            <span className="adm-stat-number">{home.needsReview}</span>
-            <span className="adm-stat-label muted">review list →</span>
+            <span className="adm-stat-number">{waiting}</span>
+            <span className="adm-stat-label muted">{summary ? "tests to check →" : "review list →"}</span>
           </span>
         </Link>
         <Link href="/admin/questions" className="card adm-link">
           <span className="adm-stat-icon"><AdmIcon name="questions" /></span>
           <span className="adm-link-body">
             <span className="adm-stat-label adm-link-solo">questions (add / edit / upload →)</span>
+          </span>
+        </Link>
+        <Link href="/admin/books" className="card adm-link">
+          <span className="adm-stat-icon"><AdmIcon name="subjects" /></span>
+          <span className="adm-link-body">
+            <span className="adm-stat-label adm-link-solo">books (add / manage →)</span>
           </span>
         </Link>
       </div>

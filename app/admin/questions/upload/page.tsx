@@ -34,7 +34,7 @@ export default async function UploadPage() {
             </tr>
             <tr><td><code>topic</code></td><td>Created automatically inside the chosen subject the first time it appears. Capital letters don&apos;t matter.</td></tr>
             <tr><td><code>level</code></td><td><code>AS</code> or <code>A2</code></td></tr>
-            <tr><td><code>type</code></td><td><code>long</code> (AI marks it after the test), <code>short</code>, <code>mcq</code>, <code>fill_blank</code> or <code>match</code> (the last four are marked instantly)</td></tr>
+            <tr><td><code>type</code></td><td><code>long</code> (written answer), <code>short</code>, <code>mcq</code>, <code>fill_blank</code> or <code>match</code></td></tr>
             <tr><td><code>question</code></td><td>The question text</td></tr>
             <tr><td><code>max_marks</code></td><td>Whole number, 1 to 100</td></tr>
             <tr><td><code>marking_scheme</code></td><td><b>long only.</b> One scheme point per line inside the cell.</td></tr>

@@ -20,11 +20,12 @@ const positive = (value: FormDataEntryValue | null): number | undefined => {
   return Number.isInteger(n) && n > 0 ? n : undefined;
 };
 
-/** The question list's current filters, sent along as hidden fields (f_subject, f_topic, f_level, f_type, f_q, f_owner). */
+/** The question list's current filters, sent along as hidden fields (f_subject, f_topic, f_level, f_type, f_q, f_owner, f_retired). */
 function filtersOf(formData: FormData): Omit<QuestionFilters, "page"> {
   const level = formData.get("f_level");
   const type = formData.get("f_type");
   const owner = formData.get("f_owner");
+  const retired = formData.get("f_retired");
   return {
     subjectId: positive(formData.get("f_subject")),
     topicId: positive(formData.get("f_topic")),
@@ -32,6 +33,7 @@ function filtersOf(formData: FormData): Omit<QuestionFilters, "page"> {
     type: QUESTION_TYPES.find((t) => t === type),
     search: String(formData.get("f_q") ?? "").trim().slice(0, 100) || undefined,
     ownerId: owner === "none" ? "none" : positive(owner),
+    retired: retired === "active" || retired === "retired" ? retired : undefined,
   };
 }
 

@@ -86,7 +86,7 @@ describe("marking scheme never reaches students", () => {
 // The scheme columns of the fill_blank / match types (migration 014): mark_schemes.blanks and mark_schemes.pairs, and the types that
 // carry them. (questions.items and questions.blank_count are student-safe on purpose; a student only sees how many blanks there are.)
 const NEW_SCHEME_COLUMNS = /\.(blanks|pairs)\b|\b(blanks|pairs)\s*:|BlankScheme|PairScheme/;
-const TEACHER_ONLY_COLUMNS = /review_reason|reviewReason|original_mark|original_feedback|original_marked_by|originalMark|originalFeedback|overridden_|overriddenAt|reviewed_by|reviewed_at|reviewedAt/;
+const TEACHER_ONLY_COLUMNS = /review_reason|reviewReason|original_mark|original_feedback|original_marked_by|originalMark|originalFeedback|overridden_|overriddenAt|reviewed_by|reviewed_at|reviewedAt|checked_by|checked_at|checkedBy|checkedAt|teacher_subjects/;
 
 /** Everything a student's browser can reach: student pages, student actions, the shared chart. */
 const studentSideFiles = [
@@ -95,11 +95,17 @@ const studentSideFiles = [
   ...sourceFiles("app/subjects"),
   ...sourceFiles("app/test"),
   ...sourceFiles("app/history"),
+  ...sourceFiles("app/profile"),
+  ...sourceFiles("app/books"),
+  "lib/books-subjects.ts",
+  "lib/books-reader.ts",
   ...sourceFiles("app/api/attempts"),
   ...sourceFiles("app/api/question-images"),
   ...sourceFiles("components"),
   "app/actions/attempts.ts",
+  "app/actions/profile.ts",
   "lib/progress.ts",
+  "lib/question-parts.ts", // the test page's per-part answer boxes (client-safe; reads only the question text and the student's answer)
 ];
 
 describe("student pages and actions (phase 3) never touch the scheme", () => {
@@ -146,9 +152,9 @@ describe("student pages and actions (phase 3) never touch the scheme", () => {
   });
 
   it("every student page, route and action finds out WHO is calling", () => {
-    const entries = studentSideFiles.filter((f) => /(^|\/)(page\.tsx|route\.ts)$/.test(f) || f === "app/actions/attempts.ts");
+    const entries = studentSideFiles.filter((f) => /(^|\/)(page\.tsx|route\.ts)$/.test(f) || f === "app/actions/attempts.ts" || f === "app/actions/profile.ts");
     expect(entries.length).toBeGreaterThanOrEqual(7);
-    const offenders = entries.filter((f) => !/requireStudent|getCurrentUser|getActiveUser/.test(read(f)));
+    const offenders = entries.filter((f) => !/requireStudent|requireUser|getCurrentUser|getActiveUser/.test(read(f)));
     expect(offenders).toEqual([]);
   });
 
@@ -189,7 +195,7 @@ describe("AI marking (phase 4) stays inside lib/marking and keeps secrets out of
 
 /** The files that serve the teacher: admin pages and routes, admin actions. */
 const adminPageFiles = sourceFiles("app/admin").filter((f) => /\/(page\.tsx|route\.ts)$/.test(f));
-const adminActionFiles = ["classes", "questions", "review", "students", "subjects", "topical"].map((n) => `app/actions/${n}.ts`);
+const adminActionFiles = ["classes", "questions", "review", "students", "subjects", "teachers", "topical", "personalize", "avatars", "books", "question-retire", "checking"].map((n) => `app/actions/${n}.ts`);
 
 /** Every `export async function` / `export default async function` in a file, with the code that starts its body. */
 function exportedFunctions(source: string): { name: string; afterStart: string }[] {
@@ -210,10 +216,12 @@ describe("teacher tools (phase 5) are admin only", () => {
       "app/admin/classes/[id]/export/route.ts",
       "app/admin/classes/[id]/print/page.tsx",
       "app/admin/students/[id]/export/route.ts",
+      "app/admin/check/page.tsx",
+      "app/admin/check/[attemptId]/page.tsx",
     ]) {
       expect(adminPageFiles, f).toContain(f);
     }
-    for (const f of ["app/actions/review.ts", "app/actions/students.ts"]) expect(adminActionFiles, f).toContain(f);
+    for (const f of ["app/actions/review.ts", "app/actions/students.ts", "app/actions/checking.ts"]) expect(adminActionFiles, f).toContain(f);
     for (const f of ["lib/admin/dashboard.ts", "lib/admin/class-results.ts", "lib/admin/student-detail.ts", "lib/admin/review.ts"]) {
       expect(appFiles, f).toContain(f);
     }
@@ -247,7 +255,7 @@ describe("teacher tools (phase 5) are admin only", () => {
   });
 
   it("the new teacher pages and actions are never imported by student-side code", () => {
-    const teacherModules = /lib\/admin\/(dashboard|class-results|student-detail|review)|app\/actions\/(review|students)|app\/admin\//;
+    const teacherModules = /lib\/admin\/(dashboard|class-results|student-detail|review|checking)|app\/actions\/(review|students|checking|teachers)|app\/admin\/|AnswerView/;
     const offenders = studentSideFiles.filter((f) => teacherModules.test(read(f)));
     expect(offenders).toEqual([]);
   });
@@ -301,19 +309,22 @@ describe("teacher accounts and Google sign-in: the scheme still never reaches st
 
   it("only the Hakimov may use the admin-only files, and only these shared files accept an approved teacher (requireStaff)", () => {
     const staffShared = [
-      "app/actions/questions.ts", "app/actions/review.ts", "app/admin/TeacherHome.tsx", "app/admin/page.tsx", "app/admin/attempts/[id]/page.tsx",
+      "app/actions/books.ts", "app/actions/checking.ts", "app/actions/questions.ts", "app/actions/review.ts", "app/admin/TeacherHome.tsx", "app/admin/page.tsx", "app/admin/attempts/[id]/page.tsx",
       "app/admin/classes/[id]/page.tsx", "app/admin/classes/[id]/export/route.ts", "app/admin/classes/[id]/print/page.tsx", "app/admin/classes/page.tsx", "app/admin/questions/[id]/edit/page.tsx",
       "app/admin/questions/[id]/scheme-image/route.ts", "app/admin/questions/new/page.tsx", "app/admin/questions/page.tsx",
       "app/admin/questions/template/route.ts", "app/admin/questions/upload/page.tsx", "app/admin/review/page.tsx",
       "app/admin/students/[id]/export/route.ts", "app/admin/students/[id]/page.tsx", "app/admin/students/page.tsx",
+      "app/admin/check/page.tsx", "app/admin/check/[attemptId]/page.tsx",
+      "app/admin/books/page.tsx", "app/admin/books/new/page.tsx", "app/admin/books/[id]/edit/page.tsx", "app/admin/books/upload/route.ts",
     ].sort();
     const usingStaff = sourceFiles("app").filter((f) => /\brequireStaff\(\)/.test(read(f))).sort();
     expect(usingStaff).toEqual(staffShared);
 
     // Everything that creates, renames, approves, resets or imports stays Main-Admin-only.
     const adminOnly = [
-      "app/actions/classes.ts", "app/actions/subjects.ts", "app/actions/students.ts", "app/actions/teachers.ts", "app/actions/topical.ts", "app/actions/question-owners.ts",
+      "app/actions/classes.ts", "app/actions/subjects.ts", "app/actions/students.ts", "app/actions/teachers.ts", "app/actions/topical.ts", "app/actions/question-owners.ts", "app/actions/question-retire.ts",
       "app/admin/subjects/page.tsx", "app/admin/teachers/page.tsx", "app/admin/questions/import-pack/page.tsx", "app/admin/questions/import-pack/upload/route.ts",
+      "app/actions/personalize.ts", "app/admin/personalize/page.tsx", "app/admin/personalize/upload/route.ts", "app/actions/avatars.ts",
     ];
     for (const f of adminOnly) {
       expect(read(f), f).toMatch(/\brequireAdmin\(\)/);
@@ -335,5 +346,28 @@ describe("teacher accounts and Google sign-in: the scheme still never reaches st
       .filter((f) => fs.existsSync(path.join(ROOT, f)));
     const offenders = studentSide.filter((f) => /lib\/admin|lib\/marking|lib\/google/.test(read(f)));
     expect(offenders).toEqual([]);
+  });
+});
+
+// ---- teachers check the tests ------------------------------------------------------------------------------------------
+
+describe("teacher checking: the answer key stays with staff", () => {
+  it("the shared answer display loads nothing itself and only the guarded staff pages use it", () => {
+    const view = read("app/admin/AnswerView.tsx");
+    expect(view).not.toMatch(/from\s+["'](@\/lib\/(admin|marking|db)|\.\.\/)/);
+    expect(view).not.toMatch(/^\s*["']use client["']/);
+    const users = appFiles.filter((f) => /import[^;]*from\s+["'][^"']*AnswerView["']/.test(read(f))).sort();
+    expect(users).toEqual(["app/admin/attempts/[id]/page.tsx", "app/admin/check/[attemptId]/page.tsx"]);
+    for (const f of users) expect(read(f), f).toMatch(/await requireStaff\(\)/);
+  });
+
+  it("pages may ask whether teachers check, and that file passes on nothing but the yes / no", () => {
+    expect(read("lib/teacher-checking.ts").match(/^export .*$/gm)).toEqual(['export { teachersMarkEverything } from "./marking/mode";']);
+    expect(read("lib/marking/mode.ts")).not.toMatch(/^import /m);
+  });
+
+  it("the check form only calls the actions, and the actions hold no SQL", () => {
+    expect(read("app/admin/check/[attemptId]/CheckForm.tsx")).not.toMatch(/@\/lib\//);
+    expect(read("app/actions/checking.ts")).not.toMatch(/\b(SELECT|UPDATE|INSERT|DELETE)\b/);
   });
 });

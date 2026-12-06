@@ -2,7 +2,7 @@ import { getActiveUser } from "@/lib/auth";
 import { LIMITS, consumeRateLimit } from "@/lib/rate-limit";
 import { getAttemptStatus } from "@/lib/student/attempts";
 
-// The results page asks this every few seconds while marking is in progress.
+// The results page asks this every few seconds while the test is waiting to be marked.
 // It returns ONLY the status word of one of the logged-in student's own attempts:
 // a tiny, cheap query instead of re-rendering the whole page each time.
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {

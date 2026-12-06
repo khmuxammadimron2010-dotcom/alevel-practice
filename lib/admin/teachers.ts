@@ -1,7 +1,7 @@
-// Teacher accounts, from the Hakimov's side: who is waiting, approve / reject / deactivate, and which classes
-// each teacher may see. Only the Hakimov's pages and actions may call the functions that change anything
+// Teacher accounts, from the Hakimov's side: who is waiting, approve / reject / deactivate, and which subjects
+// each teacher checks. Only the Hakimov's pages and actions may call the functions that change anything
 // (every action calls requireAdmin first). Never selects a password hash.
-import { query } from "../db";
+import { query, withTransaction } from "../db";
 import { listClassesWithCounts, type ClassWithCount } from "./classes";
 
 export type TeacherStatusValue = "pending" | "approved" | "rejected" | "deactivated";
@@ -9,6 +9,7 @@ export type TeacherStatusValue = "pending" | "approved" | "rejected" | "deactiva
 export type TeacherRow = {
   id: number;
   name: string;
+  avatarVersion: number | string | null; // picture version number only
   email: string;
   note: string | null; // "what do you teach" (optional), written by the teacher when registering
   status: TeacherStatusValue;
@@ -20,7 +21,7 @@ export type TeacherRow = {
 /** Every teacher account, newest first. A school has a handful, so one query without paging is fine. */
 export async function listTeachers(): Promise<TeacherRow[]> {
   return query<TeacherRow>(
-    `SELECT u.id, u.name, u.email, u.teacher_note AS note, u.teacher_status AS status, u.created_at AS "createdAt",
+    `SELECT u.id, u.name, u.avatar_version AS "avatarVersion", u.email, u.teacher_note AS note, u.teacher_status AS status, u.created_at AS "createdAt",
             u.teacher_status_changed_at AS "changedAt", (u.google_sub IS NOT NULL) AS "usesGoogle"
        FROM users u
       WHERE u.role = 'teacher'
@@ -45,6 +46,41 @@ export async function setTeacherStatus(teacherId: number, to: "approved" | "reje
     [teacherId, to, adminId, ALLOWED_MOVES[to]],
   );
   return done.length > 0;
+}
+
+// --- which subjects a teacher checks ------------------------------------------------------------------
+
+/** Every (teacher, subject) tick. A school has a handful of each, so one query is fine. */
+export async function listTeacherSubjects(): Promise<{ teacherId: number; subjectId: number }[]> {
+  return query<{ teacherId: number; subjectId: number }>(
+    'SELECT teacher_id AS "teacherId", subject_id AS "subjectId" FROM teacher_subjects ORDER BY teacher_id, subject_id',
+  );
+}
+
+/**
+ * Save the ticked subjects of one teacher (an empty list = none). Only an APPROVED teacher and only subjects that exist;
+ * otherwise nothing changes. A tick that was already there keeps who gave it and when.
+ */
+export async function setTeacherSubjects(teacherId: number, subjectIds: number[], adminId: number): Promise<"saved" | "no_teacher" | "no_subject"> {
+  const ids = [...new Set(subjectIds)];
+  return withTransaction(async (client) => {
+    // Lock the teacher, so two saves (or a save and a deactivation) cannot mix.
+    const teacher = await client.query(
+      "SELECT 1 FROM users WHERE id = $1 AND role = 'teacher' AND teacher_status = 'approved' FOR UPDATE",
+      [teacherId],
+    );
+    if (teacher.rows.length === 0) return "no_teacher";
+    const real = await client.query<{ n: number }>("SELECT count(*)::int AS n FROM subjects WHERE id = ANY($1::int[])", [ids]);
+    if (real.rows[0].n !== ids.length) return "no_subject";
+    await client.query("DELETE FROM teacher_subjects WHERE teacher_id = $1 AND NOT (subject_id = ANY($2::int[]))", [teacherId, ids]);
+    await client.query(
+      `INSERT INTO teacher_subjects (teacher_id, subject_id, assigned_by)
+       SELECT $1, wanted, $3 FROM unnest($2::int[]) AS wanted
+       ON CONFLICT (teacher_id, subject_id) DO NOTHING`,
+      [teacherId, ids, adminId],
+    );
+    return "saved";
+  });
 }
 
 export type TeacherHome = {

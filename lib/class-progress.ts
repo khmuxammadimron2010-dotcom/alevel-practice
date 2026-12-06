@@ -24,6 +24,7 @@ export type ClassAttemptRow = {
 export type ClassStudentRow = {
   id: number;
   name: string;
+  avatarVersion?: number | string | null; // picture version number only (never the picture)
   lastActivity: Date | null; // latest time they started, finished or had a test marked
   needsReview: number; // answers of theirs flagged for the teacher
 };
@@ -31,6 +32,7 @@ export type ClassStudentRow = {
 export type StudentSummary = {
   id: number;
   name: string;
+  avatarVersion?: number | string | null; // picture version number only
   testsFinished: number;
   averagePercent: number | null; // null = no finished test yet
   latestPercent: number | null;
@@ -68,6 +70,7 @@ export function buildClassProgress(students: ClassStudentRow[], attempts: ClassA
     return {
       id: s.id,
       name: s.name,
+      avatarVersion: s.avatarVersion ?? null,
       testsFinished: mine.length,
       averagePercent: mine.length > 0 ? average(mine.map((a) => a.percent)) : null,
       latestPercent: mine.length > 0 ? mine[mine.length - 1].percent : null,

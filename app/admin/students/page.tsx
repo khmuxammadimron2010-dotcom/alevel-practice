@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
+import { Avatar } from "@/components/Avatar";
+import { avatarPropsFor } from "@/lib/avatars-view";
+import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { listClassesWithCounts } from "@/lib/admin/classes";
 import { STUDENTS_PAGE_SIZE, listStudents } from "@/lib/admin/students";
 import { Pager } from "../Pager";
@@ -18,9 +21,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const page = Math.max(1, Number(params.page) || 1);
 
   // Two quick queries in total (classes for the dropdown + one page of students).
-  const [classes, { rows, total }] = await Promise.all([
+  const [classes, { rows, total }, settings] = await Promise.all([
     listClassesWithCounts(),
     listStudents({ classId, search, page }),
+    getEffectiveSiteSettings(), // cached in memory: no query
   ]);
   const pages = Math.max(1, Math.ceil(total / STUDENTS_PAGE_SIZE));
 
@@ -69,7 +73,12 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
               {rows.map((s) => (
                 <tr key={s.id}>
                   {/* The name opens the student's page: progress chart, attempts, move to another class. */}
-                  <td><Link href={`/admin/students/${s.id}`}>{s.name}</Link></td>
+                  <td>
+                    <span className="person">
+                      <Avatar {...avatarPropsFor(staff, { id: s.id, name: s.name, role: "student", avatarVersion: s.avatarVersion }, settings)} size="sm" />
+                      <Link href={`/admin/students/${s.id}`}>{s.name}</Link>
+                    </span>
+                  </td>
                   <td>{s.email}</td>
                   <td>{s.className ?? <span className="muted">none</span>}</td>
                   {/* Finished ('done') tests only. */}

@@ -4,6 +4,7 @@ import { query } from "./db";
 import { runMigrations } from "./migrate";
 import { hashPassword } from "./password";
 import { cleanupOldAttempts } from "./rate-limit";
+import { schoolPhotoAvailable } from "./site-settings-server";
 
 /** Create the admin account from ADMIN_EMAIL / ADMIN_PASSWORD if it doesn't exist yet. */
 async function bootstrapAdmin(): Promise<void> {
@@ -35,6 +36,9 @@ export async function startup(): Promise<void> {
   await runMigrations();
   await bootstrapAdmin();
   await cleanupOldAttempts();
+  // The "School photo" background needs public/backgrounds/dombit-school*.webp; if they are missing this logs one line
+  // and the pages quietly use the plain background (lib/site-settings-server.ts).
+  schoolPhotoAvailable();
   console.log("[startup] ready");
   // The background AI marking worker (does nothing if RUN_WORKER=0 or there is no ANTHROPIC_API_KEY).
   // Imported here, not at the top, so that building the site never loads the AI code.

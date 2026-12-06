@@ -204,12 +204,28 @@ describe("D. redirects and request methods (SAFE: static checks of the source)",
     expect(bad).toEqual([]);
   });
 
-  it("the only route that CHANGES anything on POST is the admin pack upload, and it checks the Hakimov before it reads the body", () => {
+  it("the only routes that CHANGE anything on POST are the three admin uploads (Hakimov checked before the body is read) and the person's own picture upload (session user checked first)", () => {
     const routes = walk(path.join(ROOT, "app"), (f) => f.endsWith(`${path.sep}route.ts`));
     expect(routes.length).toBeGreaterThanOrEqual(6);
     const methods = Object.fromEntries(routes.map((f) => [rel(f), [...fs.readFileSync(f, "utf8").matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => m[1]).sort()]));
     const nonGet = Object.entries(methods).filter(([, m]) => m.some((x) => x !== "GET"));
-    expect(nonGet).toEqual([[rel(path.join(ROOT, "app/admin/questions/import-pack/upload/route.ts")), ["GET", "POST"]]]);
+    expect(nonGet.sort()).toEqual([
+      [rel(path.join(ROOT, "app/admin/books/upload/route.ts")), ["GET", "POST"]],
+      [rel(path.join(ROOT, "app/admin/personalize/upload/route.ts")), ["GET", "POST"]],
+      [rel(path.join(ROOT, "app/admin/questions/import-pack/upload/route.ts")), ["GET", "POST"]],
+      [rel(path.join(ROOT, "app/profile/avatar/route.ts")), ["GET", "POST"]],
+    ]);
+    // the profile picture route: the logged-in person comes from the session, before anything is read from the request body
+    const own = fs.readFileSync(path.join(ROOT, "app/profile/avatar/route.ts"), "utf8");
+    expect(own.indexOf("await getActiveUser()")).toBeGreaterThan(-1);
+    expect(own.indexOf("await getActiveUser()")).toBeLessThan(own.indexOf("request.formData()"));
+    const picture = fs.readFileSync(path.join(ROOT, "app/admin/personalize/upload/route.ts"), "utf8");
+    expect(picture.indexOf("await requireAdmin()")).toBeGreaterThan(-1);
+    expect(picture.indexOf("await requireAdmin()")).toBeLessThan(picture.indexOf("request.formData()"));
+    // the books PDF upload: staff checked before the body is touched (the same-origin check only reads headers); GET is staff-only and answers 405
+    const books = fs.readFileSync(path.join(ROOT, "app/admin/books/upload/route.ts"), "utf8");
+    expect(books.indexOf("await requireStaff()")).toBeGreaterThan(-1);
+    expect(books.indexOf("await requireStaff()")).toBeLessThan(books.indexOf("request.body"));
     const upload = fs.readFileSync(path.join(ROOT, "app/admin/questions/import-pack/upload/route.ts"), "utf8");
     expect(upload.indexOf("await requireAdmin()")).toBeGreaterThan(-1);
     expect(upload.indexOf("await requireAdmin()")).toBeLessThan(upload.indexOf("request.formData()"));

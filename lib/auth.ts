@@ -24,6 +24,8 @@ export type CurrentUser = {
   className: string | null;
   // true after the teacher reset the password: the user must choose a new one before using the site
   mustChangePassword: boolean;
+  // epoch-ms of the user's personal picture (NULL = none); the bytes are never loaded here. pg returns bigint as a string.
+  avatarVersion: number | string | null;
 };
 
 /** The Hakimov or an APPROVED teacher (a teacher sees every class and every student). */
@@ -76,7 +78,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!claims) return null;
   const rows = await query<CurrentUser & { sessionVersion: number }>(
     `SELECT u.id, u.email, u.name, u.role, u.teacher_status AS "teacherStatus", u.class_id AS "classId", c.name AS "className",
-            u.must_change_password AS "mustChangePassword", u.session_version AS "sessionVersion"
+            u.must_change_password AS "mustChangePassword", u.avatar_version AS "avatarVersion", u.session_version AS "sessionVersion"
        FROM users u LEFT JOIN classes c ON c.id = u.class_id
       WHERE u.id = $1`,
     [claims.userId],

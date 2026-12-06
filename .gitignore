@@ -37,3 +37,6 @@ backups/
 *.sql.gz
 load-test/results/
 *.zip
+
+# Uploaded book PDFs when STORAGE_DRIVER=local (private files: never commit or upload them)
+storage-local/

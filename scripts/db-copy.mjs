@@ -12,7 +12,18 @@ export const DUMP_FORMAT = "alevel-practice-dump-1";
 
 // Parents first, so every foreign key finds its parent when the rows are inserted.
 export const CONTENT_TABLES = ["classes", "subjects", "topics", "questions", "mark_schemes", "question_images"];
-export const ALL_TABLES = [...CONTENT_TABLES, "users", "attempts", "answers", "ai_usage"];
+// site_* = "Personalize your website" (look of the site, uploaded pictures, who changed what). They point at users, so they come after it.
+// user_avatars = personal pictures (right after users, which they point at). Neither it nor the site_* tables are in the content copy: site_images / site_settings point at the old database's users (created_by / updated_by).
+// books* = the Books section (rows only: an uploaded PDF itself lives in file storage, e.g. a Cloudflare R2 bucket, and is NOT in this backup).
+// books point at users (created_by), subjects and classes, so they come last; book_classes / book_covers point at books. Not in the content copy.
+// teacher_subjects = which subjects each teacher checks (points at users and subjects, so after both). attempts.checked_by
+// points at users too and needs nothing special: attempts come after users.
+export const ALL_TABLES = [...CONTENT_TABLES, "users", "user_avatars", "teacher_subjects", "attempts", "answers", "ai_usage", "site_settings", "site_images", "site_settings_audit", "books", "book_classes", "book_covers", "books_audit"];
+
+// Columns of CONTENT tables that point at users (who owns / retired a question). Users are inserted AFTER questions, so these are
+// left empty at first and filled in once the users are there. A dump without users (the content copy) leaves them empty: the new
+// database has other people. (retired_at is an ordinary column, so a retired question stays retired.)
+const USER_LINKS = { questions: ["owner_id", "retired_by"] };
 
 const q = async (db, text, params = []) => (await db.query(text, params)).rows;
 const quote = (name) => `"${name.replace(/"/g, '""')}"`;
@@ -94,11 +105,29 @@ export async function importDump(db, dump) {
       const list = fromDump.map(quote).join(", ");
       // jsonb_populate_recordset turns the JSON back into proper typed rows (dates, bytea pictures, jsonb ...).
       // OVERRIDING SYSTEM VALUE lets us keep the original ids of identity columns.
+      const links = USER_LINKS[table] ?? [];
+      const withoutLinks = rows.map((row) => ({ ...row, ...Object.fromEntries(links.filter((c) => c in row).map((c) => [c, null])) }));
       await db.query(
         `INSERT INTO ${quote(table)} (${list}) OVERRIDING SYSTEM VALUE
          SELECT ${list} FROM jsonb_populate_recordset(null::${quote(table)}, $1::jsonb)`,
-        [JSON.stringify(rows)],
+        [JSON.stringify(withoutLinks)],
       );
+    }
+
+    // Now that the users exist, put back the columns that point at them (only when the dump brought its own users).
+    if (dump.tables.users !== undefined) {
+      for (const [table, links] of Object.entries(USER_LINKS)) {
+        const rows = dump.tables[table] ?? [];
+        for (const column of links) {
+          if (rows.length === 0 || !(column in rows[0])) continue; // an older dump without this column
+          await db.query(
+            `UPDATE ${quote(table)} t SET ${quote(column)} = d.${quote(column)}
+               FROM jsonb_populate_recordset(null::${quote(table)}, $1::jsonb) d
+              WHERE t.id = d.id AND d.${quote(column)} IS NOT NULL`,
+            [JSON.stringify(rows)],
+          );
+        }
+      }
     }
 
     // Move the id counters past the highest imported id.

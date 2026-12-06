@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
+import { Avatar } from "@/components/Avatar";
+import { avatarPropsFor } from "@/lib/avatars-view";
+import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { getClassResults } from "@/lib/admin/class-results";
 import { parseStudentSort, sortStudents, type StudentSort } from "@/lib/class-progress";
 import { formatDate } from "@/lib/format";
@@ -25,11 +28,11 @@ function SortHeader({ label, column, current, dir, classId }: { label: string; c
 // Teacher: how one class is doing. The MAIN CLASS CHART, then a table of every student.
 // Three queries in total (class, its students, all its finished tests); sorting happens in memory.
 export default async function ClassResultsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> }) {
-  await requireStaff();
+  const staff = await requireStaff();
   const classId = Number((await params).id);
   if (!Number.isInteger(classId) || classId < 1) notFound();
 
-  const result = await getClassResults(classId);
+  const [result, settings] = await Promise.all([getClassResults(classId), getEffectiveSiteSettings()]);
   if (!result) notFound();
   const { progress } = result;
 
@@ -85,7 +88,12 @@ export default async function ClassResultsPage({ params, searchParams }: { param
             <tbody>
               {students.map((s) => (
                 <tr key={s.id}>
-                  <td><Link href={`/admin/students/${s.id}`}>{s.name}</Link></td>
+                  <td>
+                    <span className="person">
+                      <Avatar {...avatarPropsFor(staff, { id: s.id, name: s.name, role: "student", avatarVersion: s.avatarVersion ?? null }, settings)} size="sm" />
+                      <Link href={`/admin/students/${s.id}`}>{s.name}</Link>
+                    </span>
+                  </td>
                   <td>{s.testsFinished}</td>
                   <td>
                     {s.averagePercent === null ? <span className="muted">–</span> : `${s.averagePercent}%`}

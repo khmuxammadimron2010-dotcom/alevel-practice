@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
+import { Avatar } from "@/components/Avatar";
+import { avatarPropsFor } from "@/lib/avatars-view";
+import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { listClassesWithCounts } from "@/lib/admin/classes";
 import { MAX_BULK_KEEP, REVIEW_PAGE_SIZE, listReviewAnswers, type ReviewOrder } from "@/lib/admin/review";
 import { formatDateTime } from "@/lib/format";
@@ -13,16 +16,17 @@ const shorten = (text: string, max: number) => (text.length > max ? `${text.slic
 // Teacher: every answer the AI was not sure about (needs_review), oldest first by default.
 // Two quick queries (classes for the filter + one page of answers).
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  await requireStaff();
+  const staff = await requireStaff();
   const params = await searchParams;
 
   const classId = Number(params.class) > 0 ? Number(params.class) : undefined;
   const order: ReviewOrder = params.order === "newest" ? "newest" : "oldest";
   const page = Math.max(1, Number(params.page) || 1);
 
-  const [classes, { rows, total }] = await Promise.all([
+  const [classes, { rows, total }, settings] = await Promise.all([
     listClassesWithCounts(),
     listReviewAnswers({ classId, order, page }),
+    getEffectiveSiteSettings(), // cached in memory: no query
   ]);
   const pages = Math.max(1, Math.ceil(total / REVIEW_PAGE_SIZE));
 
@@ -74,7 +78,12 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
                   <td>
                     <input type="checkbox" name="answer_id" value={r.answerId} form={BULK_FORM_ID} aria-label={`Keep the AI mark for ${r.studentName}'s answer`} />
                   </td>
-                  <td><Link href={`/admin/students/${r.studentId}`}>{r.studentName}</Link></td>
+                  <td>
+                    <span className="person">
+                      <Avatar {...avatarPropsFor(staff, { id: r.studentId, name: r.studentName, role: "student", avatarVersion: r.studentAvatarVersion }, settings)} size="sm" />
+                      <Link href={`/admin/students/${r.studentId}`}>{r.studentName}</Link>
+                    </span>
+                  </td>
                   <td>{r.className ?? <span className="muted">none</span>}</td>
                   <td>{shorten(r.questionText, 90)}</td>
                   <td>{r.mark === null ? "–" : `${r.mark} / ${r.maxMarks}`}</td>

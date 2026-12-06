@@ -365,7 +365,7 @@ describe("3. every approved teacher sees EVERY class, student, result and attemp
 
 // =====================================================================================================================
 describe("4. a teacher cannot do the Hakimov's work", () => {
-  const ADMIN_ONLY_ACTION_FILES = ["classes", "subjects", "students", "teachers", "topical"].map((n) => `../app/actions/${n}.ts`);
+  const ADMIN_ONLY_ACTION_FILES = ["classes", "subjects", "students", "teachers", "topical", "question-retire"].map((n) => `../app/actions/${n}.ts`);
   const ADMIN_ONLY_PAGES = ["subjects", "teachers", "questions/import-pack"].map((n) => `../app/admin/${n}/page.tsx`);
 
   it("approval, class and subject management, password reset, moving students and the pack importer all send an approved teacher away and change nothing", async () => {

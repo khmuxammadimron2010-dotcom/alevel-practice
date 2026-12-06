@@ -34,19 +34,33 @@ export const LIMITS = {
   teacherRegisterGlobal: 40, // teacher sign-up requests for the whole site per DAY (keeps the approval list readable)
   googleStartPerIp: 30, // "Continue with Google" clicks per IP per 15 min
   googleCallbackPerIp: 60, // Google sign-ins finished per IP per 15 min
+  avatarUploadsPerHour: 10, // personal picture uploads per user per hour (key `avatar:upload:user:<id>`)
+  bookDownloadsPerHour: 60, // PDF reads/downloads per user per hour (key `book:file:user:<id>`)
+  bookUploadsPerHour: 10, // PDF uploads per staff user per hour (key `book:upload:user:<id>`)
 };
+
+export type Counter = { fail_count: number; seconds_left: number };
+
+/** The stored counters for several keys, in ONE query (a key with no row is simply missing from the map). */
+export async function readCounters(keys: string[], windowSeconds = WINDOW_SECONDS): Promise<Map<string, Counter>> {
+  const rows = await query<Counter & { key: string }>(
+    `SELECT key, fail_count,
+            EXTRACT(EPOCH FROM (window_start + make_interval(secs => $2) - now()))::int AS seconds_left
+       FROM login_attempts WHERE key = ANY($1::text[])`,
+    [keys, windowSeconds],
+  );
+  return new Map(rows.map((r) => [r.key, r]));
+}
+
+/** How many seconds this counter still blocks at the limit `maxFails` (0 = not blocked). Pure. */
+export function waitFor(counter: Counter | undefined, maxFails: number): number {
+  if (!counter || counter.seconds_left <= 0 || counter.fail_count < maxFails) return 0;
+  return counter.seconds_left;
+}
 
 /** How many seconds until this key may try again (0 = not blocked). */
 export async function secondsBlocked(key: string, maxFails: number, windowSeconds = WINDOW_SECONDS): Promise<number> {
-  const rows = await query<{ fail_count: number; seconds_left: number }>(
-    `SELECT fail_count,
-            EXTRACT(EPOCH FROM (window_start + make_interval(secs => $2) - now()))::int AS seconds_left
-       FROM login_attempts WHERE key = $1`,
-    [key, windowSeconds],
-  );
-  const row = rows[0];
-  if (!row || row.seconds_left <= 0 || row.fail_count < maxFails) return 0;
-  return row.seconds_left;
+  return waitFor((await readCounters([key], windowSeconds)).get(key), maxFails);
 }
 
 /** Count one event/failure. Starts a fresh window if the old one has expired. Returns the new count. */

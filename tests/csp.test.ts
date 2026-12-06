@@ -57,3 +57,31 @@ describe("static asset caching", () => {
     expect(nextConfig.compress).not.toBe(false);
   });
 });
+
+describe("framing (books reader)", () => {
+  it("only the Google Drive preview may be framed by a page, and nothing else was loosened", () => {
+    for (const policy of [contentSecurityPolicy(true), contentSecurityPolicy(false)]) {
+      expect(directive(policy, "frame-src")).toBe("frame-src 'self' https://drive.google.com");
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(directive(policy, "img-src")).toBe("img-src 'self' data: https:");
+      expect(directive(policy, "connect-src")).not.toMatch(/https?:/);
+      expect(directive(policy, "script-src")).not.toMatch(/https?:|\*/);
+    }
+  });
+
+  it("ONLY the book file route may be framed by our own pages; it comes after the catch-all so it wins", async () => {
+    const rules = await nextConfig.headers!();
+    const catchAll = rules.findIndex((r) => r.source === "/(.*)");
+    const file = rules.findIndex((r) => r.source === "/api/books/:id/file");
+    expect(catchAll).toBeGreaterThanOrEqual(0);
+    expect(file).toBeGreaterThan(catchAll);
+    expect(rules[catchAll].headers).toContainEqual({ key: "X-Frame-Options", value: "DENY" });
+    expect(rules[file].headers).toContainEqual({ key: "X-Frame-Options", value: "SAMEORIGIN" });
+    expect(rules[file].headers).toContainEqual({ key: "Content-Security-Policy", value: "frame-ancestors 'self'" });
+    // no other rule touches framing
+    for (const [i, r] of rules.entries()) {
+      if (i === catchAll || i === file) continue;
+      expect(r.headers.some((h) => /frame/i.test(h.key) || /frame-ancestors/.test(h.value))).toBe(false);
+    }
+  });
+});

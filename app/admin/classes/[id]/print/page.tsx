@@ -4,6 +4,7 @@ import { requireStaff } from "@/lib/auth";
 import { getClassResults } from "@/lib/admin/class-results";
 import { sortStudents } from "@/lib/class-progress";
 import { formatDate } from "@/lib/format";
+import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { ClassChart } from "@/components/ClassChart";
 import { PrintButton } from "./PrintButton";
 
@@ -18,6 +19,7 @@ export default async function ClassPrintPage({ params }: { params: Promise<{ id:
   const classId = Number((await params).id);
   if (!Number.isInteger(classId) || classId < 1) notFound();
 
+  const schoolName = (await getEffectiveSiteSettings()).schoolName; // from /admin/personalize
   const result = await getClassResults(classId);
   if (!result) notFound();
   const { progress } = result;
@@ -33,7 +35,7 @@ export default async function ClassPrintPage({ params }: { params: Promise<{ id:
         <span className="muted">Tip: choose &quot;Save as PDF&quot; in the print window to keep a copy.</span>
       </div>
 
-      <p className="print-kicker">Dombit International School · Class report</p>
+      <p className="print-kicker">{schoolName} · Class report</p>
       <h1>{result.name}</h1>
       <p className="muted">Made on {formatDate(new Date())}. Only finished tests count.</p>
 

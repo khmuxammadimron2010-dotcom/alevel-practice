@@ -269,6 +269,7 @@ export type QuestionFilters = {
   level?: "AS" | "A2";
   type?: QuestionType;
   search?: string;
+  retired?: "active" | "retired"; // unset = both (see lib/admin/question-retire.ts)
   page: number;
 };
 export type QuestionListRow = {
@@ -281,6 +282,7 @@ export type QuestionListRow = {
   text: string;
   ownerId: number | null; // who owns it (null = nobody yet)
   ownerName: string | null;
+  retiredAt: Date | string | null; // null = in use; otherwise left out of new tests since then
 };
 
 /**
@@ -300,13 +302,15 @@ export function questionWhere(filters: Omit<QuestionFilters, "page">, params: un
   if (filters.search) add("q.text ILIKE ?", containsPattern(filters.search));
   if (filters.ownerId === "none") where.push("q.owner_id IS NULL");
   else if (filters.ownerId) add("q.owner_id = ?", filters.ownerId);
+  if (filters.retired === "active") where.push("q.retired_at IS NULL");
+  else if (filters.retired === "retired") where.push("q.retired_at IS NOT NULL");
   return { whereSql: where.length > 0 ? `WHERE ${where.join(" AND ")}` : "", params };
 }
 
 /** Who owns this question (null when there is no such question). Used by the edit page and the edit action. */
-export async function getQuestionOwner(id: number): Promise<{ ownerId: number | null; ownerName: string | null } | null> {
-  const rows = await query<{ ownerId: number | null; ownerName: string | null }>(
-    `SELECT q.owner_id AS "ownerId", o.name AS "ownerName" FROM questions q LEFT JOIN users o ON o.id = q.owner_id WHERE q.id = $1`,
+export async function getQuestionOwner(id: number): Promise<{ ownerId: number | null; ownerName: string | null; retiredAt: Date | string | null } | null> {
+  const rows = await query<{ ownerId: number | null; ownerName: string | null; retiredAt: Date | string | null }>(
+    `SELECT q.owner_id AS "ownerId", o.name AS "ownerName", q.retired_at AS "retiredAt" FROM questions q LEFT JOIN users o ON o.id = q.owner_id WHERE q.id = $1`,
     [id],
   );
   return rows[0] ?? null;
@@ -316,26 +320,28 @@ export async function listQuestions(filters: QuestionFilters): Promise<{ rows: Q
   const { whereSql, params } = questionWhere(filters);
 
   const page = Number.isSafeInteger(filters.page) && filters.page >= 1 ? Math.min(filters.page, 100_000) : 1;
-  // The total and the page do not depend on each other: ask for both at once.
-  const [[{ count }], rows] = await Promise.all([
-    query<{ count: number }>(
-      `SELECT count(*)::int AS count FROM questions q JOIN topics t ON t.id = q.topic_id ${whereSql}`,
-      params,
-    ),
-    query<QuestionListRow>(
-      `SELECT q.id, s.name AS subject, t.name AS topic, q.level, q.type, q.max_marks AS "maxMarks", q.text,
-              q.owner_id AS "ownerId", o.name AS "ownerName"
-         FROM questions q
-         JOIN topics t ON t.id = q.topic_id
-         JOIN subjects s ON s.id = t.subject_id
-         LEFT JOIN users o ON o.id = q.owner_id
-         ${whereSql}
-        ORDER BY lower(s.name), lower(t.name), q.level, q.id
-        LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
-      params,
-    ),
-  ]);
-  return { rows, total: count };
+  // One query gives the page AND the total (count(*) OVER () is the total before LIMIT), as in the students list.
+  const found = await query<QuestionListRow & { total: number }>(
+    `SELECT q.id, s.name AS subject, t.name AS topic, q.level, q.type, q.max_marks AS "maxMarks", q.text,
+            q.owner_id AS "ownerId", o.name AS "ownerName", q.retired_at AS "retiredAt", (count(*) OVER ())::int AS total
+       FROM questions q
+       JOIN topics t ON t.id = q.topic_id
+       JOIN subjects s ON s.id = t.subject_id
+       LEFT JOIN users o ON o.id = q.owner_id
+       ${whereSql}
+      ORDER BY lower(s.name), lower(t.name), q.level, q.id
+      LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
+    params,
+  );
+  if (found.length > 0) return { rows: found.map(({ total: _total, ...row }) => row), total: found[0].total };
+  if (page === 1) return { rows: [], total: 0 };
+
+  // A page past the end: count separately (rare).
+  const [{ count }] = await query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM questions q JOIN topics t ON t.id = q.topic_id ${whereSql}`,
+    params,
+  );
+  return { rows: [], total: count };
 }
 
 export type TopicOption = { topicId: number; subjectId: number; subject: string; topic: string };
@@ -347,11 +353,21 @@ export function topicsBySubject(topics: TopicOption[]): Record<string, string[]>
   return out;
 }
 
-/** Every subject/topic pair: fills the topic filter and the topic suggestions on the form. */
-export async function listTopics(): Promise<TopicOption[]> {
-  return query<TopicOption>(
-    `SELECT t.id AS "topicId", s.id AS "subjectId", s.name AS subject, t.name AS topic
-       FROM topics t JOIN subjects s ON s.id = t.subject_id
+/**
+ * Every subject (A-Z, also those without topics) and every subject/topic pair, from ONE query: fills the subject
+ * dropdown, the topic filter and the topic suggestions on the form.
+ */
+export async function listSubjectsAndTopics(): Promise<{ subjects: { id: number; name: string }[]; topics: TopicOption[] }> {
+  const rows = await query<{ subjectId: number; subject: string; topicId: number | null; topic: string | null }>(
+    `SELECT s.id AS "subjectId", s.name AS subject, t.id AS "topicId", t.name AS topic
+       FROM subjects s LEFT JOIN topics t ON t.subject_id = s.id
       ORDER BY lower(s.name), lower(t.name)`,
   );
+  const subjects = new Map<number, { id: number; name: string }>(); // a Map keeps the first-seen (A-Z) order
+  const topics: TopicOption[] = [];
+  for (const r of rows) {
+    subjects.set(r.subjectId, { id: r.subjectId, name: r.subject });
+    if (r.topicId !== null && r.topic !== null) topics.push({ topicId: r.topicId, subjectId: r.subjectId, subject: r.subject, topic: r.topic });
+  }
+  return { subjects: [...subjects.values()], topics };
 }

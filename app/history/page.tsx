@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireStudent } from "@/lib/auth";
 import { listMyAttempts, type AttemptListRow } from "@/lib/student/attempts";
+import { teachersMarkEverything } from "@/lib/teacher-checking";
 
 export const metadata = { title: "My tests" };
 
@@ -22,7 +23,7 @@ function scoreClass(a: AttemptListRow): string {
 function statusText(status: AttemptListRow["status"]): string {
   if (status === "in_progress") return "Not finished";
   if (status === "done") return "Marked";
-  return "Marking in progress";
+  return teachersMarkEverything() ? "Waiting for your teacher" : "Marking in progress";
 }
 
 export default async function HistoryPage() {

@@ -562,6 +562,8 @@ const files = (dir: string, match: RegExp): string[] =>
 type PageModule = { default?: (...args: any[]) => Promise<unknown>; GET?: (...args: any[]) => Promise<unknown> };
 const ADMIN_ENTRIES: Record<string, () => Promise<PageModule>> = {
   "app/admin/page.tsx": () => import("@/app/admin/page"),
+  "app/admin/personalize/page.tsx": () => import("@/app/admin/personalize/page"),
+  "app/admin/personalize/upload/route.ts": () => import("@/app/admin/personalize/upload/route"),
   "app/admin/classes/page.tsx": () => import("@/app/admin/classes/page"),
   "app/admin/classes/[id]/page.tsx": () => import("@/app/admin/classes/[id]/page"),
   "app/admin/classes/[id]/export/route.ts": () => import("@/app/admin/classes/[id]/export/route"),
@@ -572,6 +574,8 @@ const ADMIN_ENTRIES: Record<string, () => Promise<PageModule>> = {
   "app/admin/subjects/page.tsx": () => import("@/app/admin/subjects/page"),
   "app/admin/review/page.tsx": () => import("@/app/admin/review/page"),
   "app/admin/attempts/[id]/page.tsx": () => import("@/app/admin/attempts/[id]/page"),
+  "app/admin/check/page.tsx": () => import("@/app/admin/check/page"),
+  "app/admin/check/[attemptId]/page.tsx": () => import("@/app/admin/check/[attemptId]/page"),
   "app/admin/questions/page.tsx": () => import("@/app/admin/questions/page"),
   "app/admin/questions/new/page.tsx": () => import("@/app/admin/questions/new/page"),
   "app/admin/questions/upload/page.tsx": () => import("@/app/admin/questions/upload/page"),
@@ -581,11 +585,20 @@ const ADMIN_ENTRIES: Record<string, () => Promise<PageModule>> = {
   "app/admin/questions/[id]/edit/page.tsx": () => import("@/app/admin/questions/[id]/edit/page"),
   "app/admin/questions/template/route.ts": () => import("@/app/admin/questions/template/route"),
   "app/admin/questions/[id]/scheme-image/route.ts": () => import("@/app/admin/questions/[id]/scheme-image/route"),
+  "app/admin/books/page.tsx": () => import("@/app/admin/books/page"),
+  "app/admin/books/new/page.tsx": () => import("@/app/admin/books/new/page"),
+  "app/admin/books/[id]/edit/page.tsx": () => import("@/app/admin/books/[id]/edit/page"),
+  "app/admin/books/upload/route.ts": () => import("@/app/admin/books/upload/route"),
 };
 const ADMIN_ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
+  "app/actions/books.ts": () => import("@/app/actions/books"),
+  "app/actions/checking.ts": () => import("@/app/actions/checking"),
   "app/actions/classes.ts": () => import("@/app/actions/classes"),
+  "app/actions/personalize.ts": () => import("@/app/actions/personalize"),
+  "app/actions/avatars.ts": () => import("@/app/actions/avatars"),
   "app/actions/questions.ts": () => import("@/app/actions/questions"),
   "app/actions/question-owners.ts": () => import("@/app/actions/question-owners"),
+  "app/actions/question-retire.ts": () => import("@/app/actions/question-retire"),
   "app/actions/review.ts": () => import("@/app/actions/review"),
   "app/actions/students.ts": () => import("@/app/actions/students"),
   "app/actions/subjects.ts": () => import("@/app/actions/subjects"),

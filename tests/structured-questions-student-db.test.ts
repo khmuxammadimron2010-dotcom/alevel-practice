@@ -45,6 +45,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 // The AI must never be reached by these question types: constructing the client would fail the test.
+vi.mock("@/components/Avatar", async () => (await import("./helpers/sync-avatar")).syncAvatarModule()); // async component: renderToStaticMarkup cannot wait for it
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
     constructor() {

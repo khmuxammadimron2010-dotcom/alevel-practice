@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
+import { Avatar } from "@/components/Avatar";
+import { avatarPropsFor } from "@/lib/avatars-view";
+import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { blankEntryIsRight, getAttemptForReview, type ReviewAnswer } from "@/lib/admin/review";
 import { formatDateTime } from "@/lib/format";
-import { letterOf, parseFillAnswer, parseMatchAnswer, splitBlankText } from "@/lib/question-answer";
+import { teachersMarkEverything } from "@/lib/teacher-checking";
+import { getCheckAccess } from "@/lib/admin/checking";
+import { Scheme, StructuredAnswer, teacherQuestionText } from "../../AnswerView";
 import { KeepAiButton, OverrideForm } from "./OverrideForm";
 
 const STATUS_TEXT = { in_progress: "In progress", queued: "Waiting to be marked", marking: "Being marked", done: "Done" } as const;
@@ -16,148 +21,26 @@ function studentAnswer(a: ReviewAnswer): string {
   return a.answer;
 }
 
-/** The student's entries for a fill_blank / match answer, with the official answer beside each (teacher only). */
-function StructuredAnswer({ a }: { a: ReviewAnswer }) {
-  if (a.type === "fill_blank") {
-    const given = parseFillAnswer(a.answer, a.blankCount ?? a.scheme.blanks?.length ?? 0);
-    return (
-      <ol className="qt-entries qt-teacher">
-        {given.map((value, i) => {
-          const blank = a.scheme.blanks?.[i];
-          const right = blank ? blankEntryIsRight(value, blank.accepted) : null;
-          return (
-            <li key={i}>
-              <span className={right === null ? "" : right ? "result-good" : "result-bad"}>
-                {right === null ? "" : right ? "✓ " : "✗ "}
-                {value.trim() === "" ? "(left empty)" : value}
-              </span>
-              {blank && (
-                <span className="muted">
-                  {" "}— accepted: {blank.accepted.map((x) => `"${x}"`).join(", ")} ({blank.marks} mark{blank.marks === 1 ? "" : "s"})
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    );
-  }
-  const given = parseMatchAnswer(a.answer, a.items?.length ?? a.scheme.pairs?.length ?? 0);
-  const choiceText = (n: number | null) => (n === null || n >= (a.options?.length ?? 0) ? "no answer" : `${letterOf(n)}. ${a.options?.[n] ?? ""}`);
-  return (
-    <ol className="qt-entries qt-teacher">
-      {given.map((choice, i) => {
-        const pair = a.scheme.pairs?.[i];
-        const right = pair ? choice === pair.option : null;
-        return (
-          <li key={i}>
-            <span className={right === null ? "" : right ? "result-good" : "result-bad"}>
-              {right === null ? "" : right ? "✓ " : "✗ "}
-              Item {i + 1}{a.items?.[i] ? ` (${a.items[i]})` : ""} → {choiceText(choice)}
-            </span>
-            {pair && (
-              <span className="muted">
-                {" "}— correct: {choiceText(pair.option)} ({pair.marks} mark{pair.marks === 1 ? "" : "s"})
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/** The question text for the teacher: a fill_blank text shows its blanks as (1) ______ instead of {{1}}. */
-function teacherQuestionText(a: ReviewAnswer): string {
-  if (a.type !== "fill_blank") return a.text;
-  return splitBlankText(a.text, a.blankCount ?? 0)
-    .map((part) => (part.kind === "text" ? part.text : `(${part.index + 1}) ______`))
-    .join("");
-}
-
-/** The OFFICIAL marking scheme. Teacher only: this page is admin-only and nothing here reaches a student. */
-function Scheme({ a }: { a: ReviewAnswer }) {
-  const s = a.scheme;
-  const hasPoints = (s.points?.length ?? 0) > 0;
-  const hasAccepted = (s.acceptedAnswers?.length ?? 0) > 0;
-  return (
-    <details className="scheme-box" open={a.needsReview}>
-      <summary>Official marking scheme (teacher only)</summary>
-      {hasPoints && (
-        <ol>
-          {s.points!.map((p, i) => (
-            <li key={i}>{p}</li>
-          ))}
-        </ol>
-      )}
-      {s.hasImage && (
-        // The picture comes from an admin-only route (requireAdmin); students can never open it.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/admin/questions/${a.questionId}/scheme-image`} alt="Official mark scheme" className="q-image" loading="lazy" />
-      )}
-      {a.type === "mcq" && s.correctOption && <p>Correct option: <strong>{s.correctOption}</strong></p>}
-      {a.type === "short" && hasAccepted && (
-        <>
-          <p>Accepted answers (case does not matter):</p>
-          <ul>
-            {s.acceptedAnswers!.map((x, i) => (
-              <li key={i}><code>{x}</code></li>
-            ))}
-          </ul>
-        </>
-      )}
-      {a.type === "fill_blank" && (s.blanks?.length ?? 0) > 0 && (
-        <>
-          <p>Accepted answers per blank (case and extra spaces do not matter):</p>
-          <ol>
-            {s.blanks!.map((b, i) => (
-              <li key={i}>
-                {b.accepted.map((x, k) => (
-                  <span key={k}>{k > 0 && ", "}<code>{x}</code></span>
-                ))}{" "}
-                <span className="muted">({b.marks} mark{b.marks === 1 ? "" : "s"})</span>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
-      {a.type === "match" && (s.pairs?.length ?? 0) > 0 && (
-        <>
-          <p>Correct pairs:</p>
-          <ol>
-            {s.pairs!.map((p, i) => (
-              <li key={i}>
-                {a.items?.[i] ?? `Item ${i + 1}`} → <strong>{letterOf(p.option)}</strong>. {a.options?.[p.option] ?? ""}{" "}
-                <span className="muted">({p.marks} mark{p.marks === 1 ? "" : "s"})</span>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
-      {!hasPoints && !s.hasImage && !(a.type === "mcq" && s.correctOption) && !(a.type === "short" && hasAccepted) &&
-        !(a.type === "fill_blank" && (s.blanks?.length ?? 0) > 0) && !(a.type === "match" && (s.pairs?.length ?? 0) > 0) && (
-        <p className="muted">No marking scheme is stored for this question.</p>
-      )}
-    </details>
-  );
-}
-
 // Teacher: open one attempt and see everything about each answer, then change the mark or keep the AI's.
-// Two queries. Admin only: requireAdmin runs first, and every action below calls it again.
+// Staff only: requireStaff runs first, and every action below calls it again.
 export default async function AttemptReviewPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaff();
+  const staff = await requireStaff();
   const attemptId = Number((await params).id);
   if (!Number.isInteger(attemptId) || attemptId < 1) notFound();
 
   const found = await getAttemptForReview(attemptId);
   if (!found) notFound();
   const { attempt, answers } = found;
-  const canMark = attempt.status !== "in_progress"; // an unfinished test has nothing to mark yet
+  const settings = await getEffectiveSiteSettings(); // cached in memory: no query
+  // Teachers check every test: a waiting test is marked as a whole on the check page, only by those who check its subject.
+  const waitingForTeacher = teachersMarkEverything() && (attempt.status === "queued" || attempt.status === "marking");
+  const mayCheck = waitingForTeacher && (await getCheckAccess(staff.id, attemptId)) !== null;
+  const canMark = attempt.status !== "in_progress" && !waitingForTeacher; // an unfinished test has nothing to mark yet
 
   return (
     <div>
       <p>
-        <Link href={`/admin/students/${attempt.studentId}`}>← {attempt.studentName}</Link> · <Link href="/admin/review">Review list</Link>
+        <Link href={`/admin/students/${attempt.studentId}`}>← {attempt.studentName}</Link> · {teachersMarkEverything() ? <Link href="/admin/check">Tests to check</Link> : <Link href="/admin/review">Review list</Link>}
         {attempt.classId && <> · <Link href={`/admin/classes/${attempt.classId}`}>{attempt.className}</Link></>}
       </p>
       <h1>
@@ -167,7 +50,10 @@ export default async function AttemptReviewPage({ params }: { params: Promise<{ 
 
       <div className="card section">
         <p>
-          <strong>{attempt.studentName}</strong> <span className={`badge badge-${attempt.status}`}>{STATUS_TEXT[attempt.status]}</span> started {formatDateTime(attempt.startedAt)}
+          <span className="person">
+            <Avatar {...avatarPropsFor(staff, { id: attempt.studentId, name: attempt.studentName, role: "student", avatarVersion: attempt.studentAvatarVersion }, settings)} size="sm" />
+            <strong>{attempt.studentName}</strong>
+          </span>{" "}<span className={`badge badge-${attempt.status}`}>{waitingForTeacher ? "Waiting for a teacher" : STATUS_TEXT[attempt.status]}</span> started {formatDateTime(attempt.startedAt)}
           {attempt.doneAt && <> · finished marking {formatDateTime(attempt.doneAt)}</>}
         </p>
         {attempt.status === "done" && attempt.totalMark !== null && attempt.maxTotal ? (
@@ -177,7 +63,16 @@ export default async function AttemptReviewPage({ params }: { params: Promise<{ 
         ) : (
           <p className="muted">The total appears when every answer is marked.</p>
         )}
-        {!canMark && <p className="muted">This test has not been finished by the student yet, so there is nothing to mark.</p>}
+        {attempt.status === "in_progress" && <p className="muted">This test has not been finished by the student yet, so there is nothing to mark.</p>}
+        {waitingForTeacher && (
+          <p className="notice-amber" role="status">
+            {mayCheck ? (
+              <>This test is waiting to be checked. <Link href={`/admin/check/${attempt.id}`}>Check this test →</Link></>
+            ) : (
+              <>This test is waiting to be checked by a {attempt.subject} teacher or the Hakimov. The student cannot see any marks yet.</>
+            )}
+          </p>
+        )}
       </div>
 
       {answers.map((a, i) => (
@@ -195,7 +90,7 @@ export default async function AttemptReviewPage({ params }: { params: Promise<{ 
           <p><span className="muted">Student&apos;s answer:</span></p>
           {a.type === "fill_blank" || a.type === "match" ? (
             // The entries come WITH the official answers: this page is for staff only (requireStaff above).
-            <StructuredAnswer a={a} />
+            <StructuredAnswer a={a} blankIsRight={blankEntryIsRight} />
           ) : (
             <p className="your-answer">{studentAnswer(a)}</p>
           )}
@@ -228,14 +123,31 @@ export default async function AttemptReviewPage({ params }: { params: Promise<{ 
 
           {a.overriddenAt && (
             <p className="muted">
-              Changed by {a.overriddenByName ?? "a teacher"} on {formatDateTime(a.overriddenAt)}. Original ({a.originalMarkedBy ? MARKER_TEXT[a.originalMarkedBy] : "unknown"}):{" "}
+              Changed by{" "}
+              {a.overriddenBy ? (
+                <span className="person">
+                  <Avatar {...avatarPropsFor(staff, { id: a.overriddenBy.id, name: a.overriddenByName ?? "a teacher", role: a.overriddenBy.role, avatarVersion: a.overriddenBy.avatarVersion }, settings)} size="sm" />
+                  {a.overriddenByName ?? "a teacher"}
+                </span>
+              ) : (
+                "a teacher"
+              )}{" "}
+              on {formatDateTime(a.overriddenAt)}. Original ({a.originalMarkedBy ? MARKER_TEXT[a.originalMarkedBy] : "unknown"}):{" "}
               {a.originalMark === null ? "no mark" : `${a.originalMark} / ${a.maxMarks}`}
               {a.originalFeedback ? ` — “${a.originalFeedback}”` : ""}
             </p>
           )}
-          {a.reviewedAt && !a.overriddenAt && <p className="muted">Reviewed by {a.reviewedByName ?? "a teacher"} on {formatDateTime(a.reviewedAt)}: the AI&apos;s mark was kept.</p>}
+          {a.reviewedAt && !a.overriddenAt && (
+            <p className="muted">
+              {a.markedBy === "teacher" ? (
+                <>Checked by {a.reviewedByName ?? "a teacher"} on {formatDateTime(a.reviewedAt)}.</>
+              ) : (
+                <>Reviewed by {a.reviewedByName ?? "a teacher"} on {formatDateTime(a.reviewedAt)}: the AI&apos;s mark was kept.</>
+              )}
+            </p>
+          )}
 
-          <Scheme a={a} />
+          <Scheme a={a} open={a.needsReview} />
 
           {canMark && (
             <div className="review-controls">

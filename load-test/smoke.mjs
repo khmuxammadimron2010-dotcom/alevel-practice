@@ -107,7 +107,7 @@ step("finish", r.res.status === 200 && r.body.includes('"ok":true'), r.ms, r.bod
 
 // 7. Results page, then a few status polls (the page asks this every few seconds while marking).
 r = await request(`/test/${attemptId}/results`);
-step("results page", r.res.status === 200 && /Marking in progress|Your score/.test(r.body), r.ms);
+step("results page", r.res.status === 200 && /Waiting for your teacher|Marking in progress|Your score/.test(r.body), r.ms);
 for (let i = 1; i <= 3; i++) {
   r = await request(`/api/attempts/${attemptId}/status`);
   step(`status poll ${i}`, r.res.status === 200 && /"status":"(queued|marking|done)"/.test(r.body), r.ms, r.body.trim());

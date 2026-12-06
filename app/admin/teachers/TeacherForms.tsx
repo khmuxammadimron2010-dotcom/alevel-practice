@@ -2,7 +2,7 @@
 // The buttons on /admin/teachers. They only call the Hakimov's actions (app/actions/teachers.ts), which check on the
 // server who is calling; this file never touches the database.
 import { useActionState } from "react";
-import { approveTeacherAction, deactivateTeacherAction, rejectTeacherAction, type TeacherActionState } from "@/app/actions/teachers";
+import { approveTeacherAction, deactivateTeacherAction, rejectTeacherAction, saveTeacherSubjectsAction, type TeacherActionState } from "@/app/actions/teachers";
 
 const initial: TeacherActionState = {};
 
@@ -37,6 +37,32 @@ export function TeacherStatusButton({ teacherId, name, kind, label, emailVerifie
         {pending ? "Saving…" : (label ?? LABELS[kind])}
       </button>
       {state.error && <span className="error" role="alert">{state.error}</span>}
+    </form>
+  );
+}
+
+/** Tick boxes: the subjects whose finished tests this teacher checks. */
+export function TeacherSubjectsForm({ teacherId, name, subjects, chosen }: { teacherId: number; name: string; subjects: { id: number; name: string }[]; chosen: number[] }) {
+  const [state, formAction, pending] = useActionState(saveTeacherSubjectsAction, initial);
+  if (subjects.length === 0) return <span className="muted">No subjects yet.</span>;
+  return (
+    <form action={formAction} className="ck-subjects">
+      <input type="hidden" name="teacher_id" value={teacherId} />
+      {/* The key makes the boxes start fresh from what is saved after every save. */}
+      <fieldset className="ck-subject-list" key={chosen.join(",")}>
+        <legend className="sr-only">Subjects {name} checks</legend>
+        {subjects.map((s) => (
+          <label key={s.id} className="ck-subject">
+            <input type="checkbox" name="subject_id" value={s.id} defaultChecked={chosen.includes(s.id)} />
+            {s.name}
+          </label>
+        ))}
+      </fieldset>
+      <button type="submit" className="btn btn-small" disabled={pending}>
+        {pending ? "Saving…" : "Save subjects"}
+      </button>
+      {state.error && <span className="error" role="alert">{state.error}</span>}
+      {state.done && <span className="muted" role="status">{state.done}</span>}
     </form>
   );
 }

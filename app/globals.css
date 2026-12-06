@@ -71,16 +71,31 @@
 
   /* past-paper pictures keep a WHITE frame in both themes (they are never inverted or filtered) */
   --picture-frame: #ffffff;
-  /* New Year snowfall flakes: white with a soft violet halo so they show on the pale page */
-  --snow: #ffffff;
-  --snow-soft: rgba(98, 54, 151, 0.38);
-  --flake: #a98fd6; /* falling snowflakes: soft violet so they show on the pale page */
+  /* the faint ruled lines of the "exam paper" answer space on the test page (decoration only: text never depends on it) */
+  --paper-rule: var(--violet-200);
   /* the logo sits on this tile: nothing in light mode, a pale rounded badge in dark mode */
   --tile-bg: transparent;
   --tile-pad: 0;
   --tile-pad-lg: 0;
   --tile-radius: 0; /* no rounding in light mode: the logo is shown exactly as it is, sharp corners included */
   --tile-radius-lg: 0;
+
+  /* the page background chosen on /admin/personalize: the veil over a photo, and the three gradients (pale violets, so
+     text on the bare page keeps AA contrast; tests/design.test.ts checks every stop) */
+  --veil-color: var(--violet-50);
+  --grad-dawn-a: #efe6fb;
+  --grad-dawn-b: #fdfbff;
+  --grad-dusk-a: #f7f2fd;
+  --grad-dusk-b: #e9dff7;
+  --grad-lilac-a: #f5effc;
+  --grad-lilac-b: #fbf9fe;
+
+  /* --- settings from /admin/personalize (the same in both themes). These are only the fallbacks: the <style
+     id="site-settings"> in app/layout.tsx sets the real values (lib/site-settings.ts settingsCss). --- */
+  --veil: 0; /* 0..100: how strongly --veil-color covers the photo */
+  --bg-blur: 0px;
+  --site-bg-image: none;
+  --site-bg-image-small: none;
 
   /* --- shape and motion (the same in both themes) --- */
   --radius: 14px;
@@ -129,9 +144,14 @@
   --warning-border: #8a6420;
 
   --picture-frame: #ffffff;
-  --snow: #f6f1ff;
-  --snow-soft: rgba(201, 176, 247, 0.32);
-  --flake: #f6f1ff; /* falling snowflakes: pale, bright on the dark page */
+  --paper-rule: #3e2a5e; /* ruled lines: just visible on the dark answer space */
+  --veil-color: #140a22; /* deep violet veil over a photo in dark mode (the page colour) */
+  --grad-dawn-a: #24143c;
+  --grad-dawn-b: #140a22;
+  --grad-dusk-a: #140a22;
+  --grad-dusk-b: #2a1846;
+  --grad-lilac-a: #201238;
+  --grad-lilac-b: #170c28;
   --tile-bg: #f4eefc;
   --tile-pad: 0.3rem;
   --tile-pad-lg: 0.9rem;
@@ -420,8 +440,9 @@ code { background: var(--surface-tint); border: 1px solid var(--border); border-
 @keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
-/* every page fades and slides in softly */
-main > * { animation: page-in 0.4s var(--ease) backwards; }
+/* every page fades and slides in softly. Kept SHORT: while this runs the content is still faint, so a long fade or long
+   delays make the site feel slow to load. */
+main > * { animation: page-in 0.25s var(--ease) backwards; }
 
 /* cards and buttons lift on hover (only on devices that really hover, so phones are not affected) */
 @media (hover: hover) {
@@ -507,6 +528,23 @@ a.btn { text-decoration: none; } /* a link that looks like a button (the "Check 
   a { color: inherit; text-decoration: none; }
 }
 
+/* On a wide screen (laptop / desktop) the menu is a fixed panel on the LEFT, always visible, at full height; the page sits to its right.
+   Below 861px (phones, small tablets) it stays the normal top header that wraps (see the phone rules further down).
+   `screen` only, so printed pages (which hide the header) get no left gap. */
+@media screen and (min-width: 861px) {
+  body { padding-left: 15rem; }
+  .site-header { position: fixed; top: 0; bottom: 0; left: 0; width: 15rem; z-index: 40; overflow-y: auto; scrollbar-width: thin; border-bottom: 0; border-right: 1px solid var(--border); }
+  .site-header::before { right: 0; } /* the violet bar stays across the top of the panel */
+  .site-header .container { max-width: none; min-height: 100%; margin: 0; padding: 1.1rem 0.9rem 1rem; display: flex; flex-direction: column; }
+  .header-inner { flex: 1 1 auto; flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; gap: 1rem; }
+  .brand { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+  .nav { flex: 1 1 auto; flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; gap: 0.15rem; margin: 0; }
+  .nav a { border-radius: var(--radius-sm); padding: 0.55rem 0.8rem; }
+  .nav form { flex-direction: column; align-items: stretch; gap: 0.5rem; margin: auto 0 0; padding-top: 0.8rem; border-top: 1px solid var(--border); }
+  .nav-name { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  .nav form .btn { width: 100%; }
+  .theme-toggle { position: absolute; top: 0.9rem; right: 0.8rem; } /* the switch sits at the top right of the panel */
+}
 /* ---------- phones ---------- */
 @media (max-width: 640px) {
   .container { padding: 1rem 0.75rem; }
@@ -684,11 +722,11 @@ form.pub-form p.error::before { content: "!"; flex: none; display: inline-flex; 
 
 /* ===== BEAUTIFY:STUDENT:START (owned by one agent, edit only inside this block) ===== */
 /* Student area (dashboard, subject pages, history, help). Colours: only var(--role) values that exist in BOTH themes. */
-.stu-page > .card, .stu-page > .stu-hero, .stu-page > .chart-card { animation: page-in 0.5s var(--ease) backwards; }
-.stu-page > :nth-child(2) { animation-delay: 0.04s; }
-.stu-page > :nth-child(3) { animation-delay: 0.08s; }
-.stu-page > :nth-child(4) { animation-delay: 0.12s; }
-.stu-page > :nth-child(5) { animation-delay: 0.16s; }
+.stu-page > .card, .stu-page > .stu-hero, .stu-page > .chart-card { animation: page-in 0.25s var(--ease) backwards; }
+.stu-page > :nth-child(2) { animation-delay: 0.02s; }
+.stu-page > :nth-child(3) { animation-delay: 0.04s; }
+.stu-page > :nth-child(4) { animation-delay: 0.06s; }
+.stu-page > :nth-child(5) { animation-delay: 0.08s; }
 .stu-card { padding: 1.4rem 1.5rem; }
 .stu-h2 { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.35rem; font-size: 1.2rem; }
 .stu-h2::before { content: ""; width: 0.4rem; height: 1.15rem; border-radius: 4px; background: linear-gradient(180deg, var(--brand), var(--accent)); }
@@ -840,10 +878,10 @@ form.pub-form p.error::before { content: "!"; flex: none; display: inline-flex; 
 :focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
 
 /* the first few blocks of a page appear one after the other (the base animation is `main > *` in the motion section) */
-main > :nth-child(2) { animation-delay: 0.05s; }
-main > :nth-child(3) { animation-delay: 0.1s; }
-main > :nth-child(4) { animation-delay: 0.15s; }
-main > :nth-child(n + 5) { animation-delay: 0.2s; }
+main > :nth-child(2) { animation-delay: 0.02s; }
+main > :nth-child(3) { animation-delay: 0.04s; }
+main > :nth-child(4) { animation-delay: 0.06s; }
+main > :nth-child(n + 5) { animation-delay: 0.08s; }
 
 /* buttons: .btn = primary, .ui-btn-secondary = quiet outline, .ui-btn-error = destructive (delete, reject) */
 .ui-btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); box-shadow: none; }
@@ -1021,9 +1059,7 @@ main > :nth-child(n + 5) { animation-delay: 0.2s; }
 /* The two structured question types on the test page and the results: fill in the blanks, and match items to lettered choices.
    Colours are only var(--role) values that exist in both themes. */
 
-/* fill_blank: the sentence with a small text box where each blank goes */
-.qt-fill { line-height: 2.6; } /* room for the boxes so lines do not touch */
-input.qt-blank { display: inline-block; width: 9rem; min-width: 5.5rem; max-width: 100%; min-height: 2.5rem; margin: 0 0.25rem; padding: 0.3rem 0.6rem; font: inherit; vertical-align: baseline; text-align: center; background: var(--surface-soft); border-bottom-width: 2px; border-bottom-color: var(--border-strong); }
+/* fill_blank (.qt-fill / .qt-blank): see the EXAM-PAPER block right after this one */
 
 /* match: the legend of lettered choices, then one row of letters per numbered item */
 .qt-match { overflow-x: auto; padding-bottom: 0.25rem; } /* a very wide row scrolls inside the card, never the whole page */
@@ -1046,106 +1082,315 @@ input.qt-blank { display: inline-block; width: 9rem; min-width: 5.5rem; max-widt
 .qt-teacher { padding-left: 1.6rem; }
 
 @media (max-width: 640px) {
-  input.qt-blank { width: 100%; margin: 0.2rem 0; }
   .qt-letter { min-width: 3rem; min-height: 3rem; }
 }
 /* ===== BEAUTIFY:QUESTIONS:END ===== */
 
-/* ===== BEAUTIFY:SNOWFALL:START (owned by one agent, edit only inside this block) ===== */
-/* Snowfall: scoped to :root[data-season="newyear"] (SEASON in app/layout.tsx; empty = off). Three fixed layers sit BEHIND
-   the page (z-index -1, no pointer events); each tiles a flake pattern and slides down exactly one tile per loop, so it
-   repeats seamlessly. Only transform is animated. The page background moves from body to html so the layers show. */
-:root[data-season="newyear"] { background-image: radial-gradient(60rem 26rem at 8% -8rem, var(--bg-glow), transparent 72%), radial-gradient(46rem 22rem at 100% -4rem, var(--bg-glow-2), transparent 70%); background-repeat: no-repeat; }
-:root[data-season="newyear"] body { background: transparent; }
-:root[data-season="newyear"]::before,
-:root[data-season="newyear"] body::before,
-:root[data-season="newyear"] body::after {
-  position: fixed; top: 0; left: -40px; right: -40px; z-index: -1; pointer-events: none; user-select: none; will-change: transform;
-  color: var(--flake); font-variant-emoji: text; white-space: pre-line; text-align: justify; text-align-last: justify; overflow: hidden; }
-/* far, slow, big: real snowflake characters, a few per line; text-align-last: justify spreads each line across the
-   screen width, and 3 identical stacked tiles of 960px let the loop slide exactly one tile (seamless). */
-:root[data-season="newyear"]::before { font-size: 2.6rem; line-height: 120px; opacity: 0.55; animation: snow-fall-slow 46s linear infinite;
-  content: "\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E"; }
-/* middle */
-:root[data-season="newyear"] body::before { font-size: 1.7rem; line-height: 80px; opacity: 0.7; animation: snow-fall-mid 28s linear infinite;
-  content: "\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E"; }
-/* near, fast, small */
-:root[data-season="newyear"] body::after { font-size: 1.1rem; line-height: 60px; opacity: 0.85; animation: snow-fall-fast 17s linear infinite;
-  content: "\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\00000A\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\00000A\002744\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002745\00FE0E\000020\002744\00FE0E\00000A\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002745\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E\000020\002745\00FE0E\00000A\002746\00FE0E\000020\002744\00FE0E\000020\002746\00FE0E\000020\002746\00FE0E"; }
-@keyframes snow-fall-slow { 0% { transform: translate3d(0, -960px, 0); } 50% { transform: translate3d(24px, -480px, 0); } 100% { transform: translate3d(0, 0, 0); } }
-@keyframes snow-fall-mid { 0% { transform: translate3d(0, -960px, 0); } 50% { transform: translate3d(-18px, -480px, 0); } 100% { transform: translate3d(0, 0, 0); } }
-@keyframes snow-fall-fast { 0% { transform: translate3d(0, -960px, 0); } 50% { transform: translate3d(12px, -480px, 0); } 100% { transform: translate3d(0, 0, 0); } }
-/* phones: fewer flakes (only the middle layer), cheaper to draw */
-@media (max-width: 640px) {
-  :root[data-season="newyear"]::before,
-  :root[data-season="newyear"] body::after { display: none; }
-}
-/* reduced motion: still flakes, nothing moves */
-@media (prefers-reduced-motion: reduce) {
-  :root[data-season="newyear"]::before,
-  :root[data-season="newyear"] body::before,
-  :root[data-season="newyear"] body::after { animation: none; will-change: auto; }
-}
-/* printing: no snow */
-@media print {
-  :root[data-season="newyear"]::before,
-  :root[data-season="newyear"] body::before,
-  :root[data-season="newyear"] body::after { display: none; }
-}
-/* Canvas snow (components/SnowField.tsx): flakes react to the mouse. While it is mounted it sets data-snow="canvas" on
-   <html>, which hides the pure-CSS layers above (they stay as the no-JavaScript fallback). Never takes clicks or focus. */
-.snow-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-:root[data-snow="canvas"]::before,
-:root[data-snow="canvas"] body::before,
-:root[data-snow="canvas"] body::after { display: none; }
-@media print { .snow-canvas { display: none; } }
-/* ===== BEAUTIFY:SNOWFALL:END ===== */
+/* ===== EXAM-PAPER: blanks and part answers (start) =====
+   The test page reads like an exam paper the student writes on:
+   - fill_blank: each {{n}} is a writing line INSIDE the sentence (.qt-blank), not a heavy box;
+   - multi-part long questions (.qt-parts > .qt-part): label, text and [marks] like a paper, then ruled answer space;
+   - the single long answer (.answer-long) gets the same ruled answer space;
+   - results: what the student wrote sits on a soft "paper" panel.
+   Colours: var(--role) only (both themes); the ruled lines are var(--paper-rule). Text always sits on --surface,
+   --surface-soft or --surface-tint, which are AA-tested for --text and --muted. Transitions touch colours and the
+   focus glow only (no layout); prefers-reduced-motion switches them off (rule near the top). */
 
-/* ===== BEAUTIFY:SNOWCAPS:START (owned by one agent, edit only inside this block) ===== */
-/* Snow caps: a lumpy white drift along the top edge of the main boxes. One attribute (data-season="newyear" on <html>) turns it all off. */
-:root[data-season="newyear"] .card,
-:root[data-season="newyear"] .stu-subject,
-:root[data-season="newyear"] .adm-link,
-:root[data-season="newyear"] .pub-split { position: relative; }
-:root[data-season="newyear"] .card::after,
-:root[data-season="newyear"] .stu-subject::after,
-:root[data-season="newyear"] .adm-link::after,
-:root[data-season="newyear"] .pub-split::after {
-  content: ""; position: absolute; top: -1px; left: -1px; right: -1px; height: 16px; z-index: 1;
-  border-radius: var(--radius) var(--radius) 0 0; pointer-events: none;
-  background:
-    radial-gradient(ellipse 4px 8px at 50% 0, var(--snow) 98%, transparent 100%) 22px 0px / 61px 16px repeat-x,
-    radial-gradient(ellipse 10px 8px at 50% 0, var(--snow) 98%, transparent 100%) 0 0px / 34px 12px repeat-x,
-    radial-gradient(ellipse 8px 6px at 50% 0, var(--snow) 98%, transparent 100%) 17px 0px / 27px 10px repeat-x,
-    linear-gradient(var(--snow), var(--snow)) 0 0px / 100% 4px no-repeat,
-    radial-gradient(ellipse 4px 8px at 50% 0, var(--border-strong) 98%, transparent 100%) 22px 2px / 61px 16px repeat-x,
-    radial-gradient(ellipse 10px 8px at 50% 0, var(--border-strong) 98%, transparent 100%) 0 2px / 34px 12px repeat-x,
-    radial-gradient(ellipse 8px 6px at 50% 0, var(--border-strong) 98%, transparent 100%) 17px 2px / 27px 10px repeat-x,
-    linear-gradient(var(--border-strong), var(--border-strong)) 0 2px / 100% 4px no-repeat;
+/* --- fill in the blanks --- */
+/* tall lines so a blank never touches the line below; the text keeps its own line breaks ((a) / (b) parts on their own lines) */
+.qt-fill { line-height: 2.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+input.qt-blank {
+  display: inline-block; vertical-align: baseline; /* the typed word sits on the same baseline as the sentence */
+  width: 8.5em; min-width: 4.5em; max-width: 100%; /* about 8-9 letters wide; never wider than the card, so a narrow screen wraps it onto its own line */
+  min-height: 0; height: auto; margin: 0 0.2em; padding: 0.3em 0.35em 0.05em;
+  font: inherit; line-height: 1.5; font-weight: 600; text-align: center; color: var(--heading);
+  background: transparent; /* no box: just the line to write on */
+  border: 0; border-bottom: 2px solid var(--accent); border-radius: 6px 6px 0 0;
+  box-shadow: none;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
-:root[data-season="newyear"] .card::before,
-:root[data-season="newyear"] .stu-subject::before,
-:root[data-season="newyear"] .adm-link::before,
-:root[data-season="newyear"] .pub-split::before {
-  content: ""; position: absolute; top: 3px; right: 22px; width: 9px; height: 9px; z-index: 2; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle, var(--snow) 0 22%, transparent 24%), linear-gradient(var(--snow), var(--snow)) 50% 50% / 2px 100% no-repeat, linear-gradient(var(--snow), var(--snow)) 50% 50% / 100% 2px no-repeat;
+input.qt-blank:hover { background: var(--surface-soft); border-bottom-color: var(--brand); }
+/* clicked or tabbed into: a pale violet tint, a stronger line and a visible violet ring */
+input.qt-blank:focus { background: var(--surface-tint); border-bottom-color: var(--focus-outline); box-shadow: 0 0 0 3px var(--focus-ring); outline: none; }
+input.qt-blank:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+
+/* --- multi-part long questions: one answer space under each part --- */
+.qt-parts { display: grid; gap: 0; margin-top: 0.4rem; }
+.qt-part { display: flow-root; padding: 1rem 0 1.1rem; border-top: 1px dashed var(--border-strong); } /* flow-root holds the floated [marks] */
+.qt-part:first-child { border-top: 0; padding-top: 0.2rem; }
+.qt-part:last-child { padding-bottom: 0.2rem; }
+.qt-part-label { display: inline-block; margin-right: 0.45rem; font-weight: 800; color: var(--heading); font-variant-numeric: tabular-nums; }
+.qt-part-text { display: inline; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+/* [n] sits at the right edge of the line, like the marks on a printed paper */
+.qt-part-marks { float: right; margin: 0 0 0 0.75rem; font-weight: 700; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* --- ruled answer space (each part's box and the single long answer) --- */
+/* One ruled line per text line: the stripe repeats every 2rem, the same as the line-height, and scrolls with the text
+   (background-attachment: local). The stripes are shifted 0.2rem down (the top padding is 0.5rem), so each rule sits
+   just under the written words instead of floating halfway to the next line. */
+.answer-long, textarea.qt-part-answer {
+  display: block; width: 100%; clear: both; margin-top: 0.6rem;
+  font: inherit; line-height: 2rem; color: var(--text);
+  padding: 0.5rem 0.9rem 0.5rem 1rem;
+  background-color: var(--surface-soft);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(2rem - 1px), var(--paper-rule) calc(2rem - 1px), var(--paper-rule) 2rem);
+  background-position: 0 0.2rem;
+  background-attachment: local;
+  border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
 }
-@media (hover: hover) {
-  :root[data-season="newyear"] .card:hover::before,
-:root[data-season="newyear"] .stu-subject:hover::before,
-:root[data-season="newyear"] .adm-link:hover::before,
-:root[data-season="newyear"] .pub-split:hover::before { opacity: 0.9; transform: scale(1) rotate(45deg); transition: opacity 0.25s var(--ease), transform 0.4s var(--ease); }
+textarea.qt-part-answer { min-height: calc(4 * 2rem + 1rem); } /* at least four lines to write on */
+.answer-long { min-height: calc(6 * 2rem + 1rem); }
+.answer-long:hover, textarea.qt-part-answer:hover { border-color: var(--border-strong); border-left-color: var(--brand); }
+.answer-long:focus, textarea.qt-part-answer:focus { background-color: var(--surface); border-color: var(--focus-outline); box-shadow: 0 0 0 4px var(--focus-ring); outline: none; }
+.answer-long:focus-visible, textarea.qt-part-answer:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+
+/* --- results: what the student wrote, on a soft "paper" panel (the teacher's numbered list keeps its own look) --- */
+.question .your-answer, .question ul.qt-entries {
+  margin: 0 0 0.75rem; padding: 0.55rem 0.9rem;
+  background: var(--surface-soft); color: var(--text);
+  border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
 }
-@media (prefers-reduced-motion: reduce) {
-  :root[data-season="newyear"] .card::before,
-:root[data-season="newyear"] .stu-subject::before,
-:root[data-season="newyear"] .adm-link::before,
-:root[data-season="newyear"] .pub-split::before { transition: none; transform: none; }
+.question ul.qt-entries { list-style: none; gap: 0; } /* the lines already start with "1." / "Item 1" */
+.question ul.qt-entries li { padding: 0.3rem 0; border-bottom: 1px solid var(--paper-rule); }
+.question ul.qt-entries li:last-child { border-bottom: 0; }
+
+@media (max-width: 640px) {
+  .qt-fill { line-height: 2.9; }
+  input.qt-blank { font-size: 1rem; width: 7.5em; min-height: 2.75rem; padding-top: 0.6em; } /* 44px tap target; 16px stops iPhones zooming */
+  .qt-part-marks { margin-left: 0.5rem; }
+  .answer-long, textarea.qt-part-answer { font-size: 1rem; padding-left: 0.8rem; padding-right: 0.7rem; }
+}
+/* ===== EXAM-PAPER: blanks and part answers (end) ===== */
+
+/* ===== SITE BACKGROUND AND MOTION (settings from /admin/personalize; values come from the variables above and the
+   <style id="site-settings"> that app/layout.tsx writes; <html> gets data-bg / data-motion / data-corners / data-shadows) ===== */
+/* The background is two FIXED layers behind everything (position: fixed, not background-attachment: fixed, which stutters
+   on phones): body::before = the photo or the gradient, body::after = the veil. Cards, tables, questions and charts keep
+   their solid --surface on top, so only text that sits on the bare page is over the veil (lib/site-settings.ts minVeil
+   keeps that text at WCAG AA even over pure black or pure white photo pixels). */
+:root[data-bg="photo"] body,
+:root[data-bg^="gradient-"] body { background: transparent; }
+:root[data-bg="photo"] body::before,
+:root[data-bg^="gradient-"] body::before,
+:root[data-bg="photo"] body::after,
+:root[data-bg^="gradient-"] body::after { content: ""; position: fixed; inset: 0; pointer-events: none; }
+:root[data-bg="photo"] body::before,
+:root[data-bg^="gradient-"] body::before { z-index: -2; background-position: center; background-size: cover; background-repeat: no-repeat; }
+/* the ONE place a filter is allowed: a soft blur of the background photo (never on a picture, a question or the logo) */
+:root[data-bg="photo"] body::before { background-image: var(--site-bg-image); filter: blur(var(--bg-blur)); transform: scale(1.05); }
+:root[data-bg="gradient-dawn"] body::before { background-image: linear-gradient(165deg, var(--grad-dawn-a), var(--grad-dawn-b) 70%); }
+:root[data-bg="gradient-dusk"] body::before { background-image: linear-gradient(200deg, var(--grad-dusk-a) 20%, var(--grad-dusk-b)); }
+:root[data-bg="gradient-lilac"] body::before { background-image: radial-gradient(80rem 40rem at 15% 0, var(--grad-lilac-a), var(--grad-lilac-b) 75%); }
+:root[data-bg="photo"] body::after,
+:root[data-bg^="gradient-"] body::after { z-index: -1; background: var(--veil-color); opacity: calc(var(--veil) / 100); }
+/* phones get the smaller copy of the photo */
+@media (max-width: 760px) {
+  :root[data-bg="photo"] body::before { background-image: var(--site-bg-image-small); }
 }
 @media print {
-  :root[data-season="newyear"] .card::before, :root[data-season="newyear"] .card::after,
-  :root[data-season="newyear"] .stu-subject::before, :root[data-season="newyear"] .stu-subject::after,
-  :root[data-season="newyear"] .adm-link::before, :root[data-season="newyear"] .adm-link::after,
-  :root[data-season="newyear"] .pub-split::before, :root[data-season="newyear"] .pub-split::after { content: none; display: none; }
+  :root[data-bg] body::before, :root[data-bg] body::after { display: none; }
 }
-/* ===== BEAUTIFY:SNOWCAPS:END ===== */
+
+/* Motion setting. "reduced": short fades only, nothing slides, lifts or repeats. "off": nothing moves at all.
+   The visitor's own prefers-reduced-motion setting still wins (it switches everything off, rule near the top), which is
+   why "reduced" only applies when the visitor has NOT asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after { animation-duration: 0.2s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.12s !important; }
+  :root[data-motion="reduced"] main > *, :root[data-motion="reduced"] .stu-page > * { animation-name: fade-in !important; }
+  :root[data-motion="reduced"] .btn:hover, :root[data-motion="reduced"] .card:hover, :root[data-motion="reduced"] .theme-toggle:hover { transform: none; }
+}
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }
+:root[data-motion="off"]::view-transition-group(*), :root[data-motion="off"]::view-transition-old(*), :root[data-motion="off"]::view-transition-new(*) { animation: none !important; }
+:root[data-motion="off"] { scroll-behavior: auto; }
+:root[data-motion="off"] .btn:hover, :root[data-motion="off"] .card:hover, :root[data-motion="off"] .theme-toggle:hover { transform: none; }
+/* the welcome line under "Log in" (typed on /admin/personalize; plain text) */
+.auth-welcome { margin: -0.7rem 0 1.3rem; text-align: center; overflow-wrap: anywhere; }
+/* ===== SITE BACKGROUND AND MOTION: END ===== */
+
+/* PERSONALIZE PAGE (/admin/personalize, Hakimov only): the form and its live preview.
+   Colours only through var(--role). The preview box gets its own copy of the palette (both themes) and of the chosen
+   settings from a small style element written by PersonalizeForm.tsx, so var(--role) inside .pz-preview shows the
+   CHOSEN look; the photo, veil strength and blur of the preview box come from there too. */
+.pz-page h1 { margin-bottom: 0.3rem; }
+.pz-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); column-gap: 1.5rem; align-items: start; margin-top: 1rem; }
+.pz-layout > * { grid-column: 1; }
+.pz-layout > .pz-preview-panel { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 1rem; }
+.pz-form { gap: 1.1rem; }
+.pz-group { display: flex; flex-direction: column; gap: 0.8rem; background: var(--surface); }
+.pz-option { margin: 0; }
+.pz-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.3rem 1rem; }
+.pz-help { font-size: 0.85rem; font-weight: 400; margin: 0; }
+.pz-upload { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 0.9rem; padding: 0.8rem; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.pz-upload .pz-file { flex: 1 1 16rem; }
+.pz-upload .pz-help, .pz-upload .error, .pz-upload .success, .pz-upload p { flex-basis: 100%; margin: 0; }
+.pz-range-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; }
+.pz-value { min-width: 3.5rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--heading); }
+.form .pz-range input[type="range"] { width: 100%; min-height: 2.75rem; padding: 0; border: 0; background: transparent; box-shadow: none; accent-color: var(--brand); }
+.pz-warnings p { margin: 0.2rem 0; }
+
+.pz-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; }
+.form .pz-swatch-option { flex-direction: row; align-items: center; gap: 0.7rem; padding: 0.55rem 0.7rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; font-weight: 400; transition: border-color 0.15s, background 0.15s; }
+.form .pz-swatch-option:hover { border-color: var(--accent); }
+.form .pz-swatch-option.is-selected { border-color: var(--brand); background: var(--surface-tint); }
+.form .pz-swatch-option:has(input:focus-visible) { outline: 3px solid var(--focus-outline); outline-offset: 2px; }
+.pz-swatch { flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--primary); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--border-strong); }
+.pz-swatch-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.pz-swatch-name { font-weight: 700; color: var(--heading); }
+.pz-swatch-ratio { font-size: 0.82rem; }
+.pz-pass { color: var(--heading); font-weight: 700; }
+.pz-contrast-error { color: var(--danger); font-weight: 700; }
+
+.pz-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.8rem 1.2rem; }
+.pz-subgroup { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pz-subgroup legend { font-weight: 700; font-size: 0.9rem; color: var(--heading); padding: 0; margin-bottom: 0.2rem; }
+
+.pz-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.pz-confirm { margin: 0 0 1rem; padding: 0.9rem 1rem; border: 1px solid var(--warning-border); border-left: 4px solid var(--warning); border-radius: var(--radius-sm); background: var(--warning-bg); color: var(--warning); }
+.pz-confirm p { margin: 0 0 0.7rem; }
+
+/* the live preview */
+.pz-preview-panel { display: flex; flex-direction: column; gap: 0.6rem; }
+.pz-preview-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.pz-preview-head h2 { margin: 0; }
+.pz-preview-switch { display: flex; gap: 0.4rem; }
+.pz-preview { position: relative; overflow: hidden; isolation: isolate; min-height: 20rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); color: var(--text); box-shadow: var(--shadow-md); }
+.pz-pv-photo { position: absolute; inset: -16px; z-index: 0; background-color: var(--bg); background-size: cover; background-position: center; }
+.pz-preview[data-pz-bg="gradient-dawn"] .pz-pv-photo { background-image: linear-gradient(160deg, var(--violet-300), var(--violet-50) 55%, var(--violet-200)); }
+.pz-preview[data-pz-bg="gradient-dusk"] .pz-pv-photo { background-image: linear-gradient(200deg, var(--violet-500), var(--violet-950)); }
+.pz-preview[data-pz-bg="gradient-lilac"] .pz-pv-photo { background-image: radial-gradient(circle at 20% 15%, var(--violet-200), var(--violet-50) 70%); }
+.pz-pv-veil { position: absolute; inset: 0; z-index: 0; background: var(--bg); }
+.pz-pv-content { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0.9rem; padding: 0 0 1rem; }
+.pz-pv-header { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.8rem; background: var(--surface); border-bottom: 1px solid var(--border); border-top: 4px solid var(--brand); box-shadow: var(--shadow-sm); }
+.pz-pv-emblem { display: block; box-sizing: content-box; height: 1.9rem; width: auto; background: var(--tile-bg); padding: var(--tile-pad); border-radius: var(--tile-radius); }
+.pz-pv-name { font-weight: 800; color: var(--heading); font-size: 0.95rem; overflow-wrap: anywhere; }
+.pz-pv-card { margin: 0 0.9rem; padding: 0.9rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.pz-pv-title { margin: 0 0 0.3rem; font-weight: 800; color: var(--heading); font-size: 1.05rem; }
+.pz-pv-text { margin: 0 0 0.8rem; color: var(--text); font-size: 0.9rem; overflow-wrap: anywhere; }
+.pz-pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
+.pz-pv-button { display: inline-block; padding: 0.45rem 0.85rem; border-radius: var(--radius-sm); background: var(--primary); color: var(--on-primary); font-weight: 700; font-size: 0.88rem; box-shadow: var(--shadow-sm); }
+.pz-pv-link { color: var(--link); text-decoration: underline; font-size: 0.88rem; font-weight: 600; }
+.pz-pv-chart { display: flex; align-items: flex-end; gap: 0.45rem; height: 3.2rem; margin: 0.9rem 0 0.5rem; padding-bottom: 2px; border-bottom: 1px solid var(--border); }
+.pz-pv-bar { flex: 1; border-radius: 4px 4px 0 0; background: var(--chart); transform-origin: bottom; animation: grow-y 0.6s var(--ease) both; }
+.pz-pv-bar-1 { height: 45%; }
+.pz-pv-bar-2 { height: 70%; }
+.pz-pv-bar-3 { height: 55%; }
+.pz-pv-bar-4 { height: 90%; }
+.pz-pv-status { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.82rem; color: var(--muted); }
+.pz-pv-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--brand); animation: pulse 1.4s ease-in-out infinite; }
+.pz-preview[data-pz-motion="reduced"] .pz-pv-dot, .pz-preview[data-pz-motion="reduced"] .pz-pv-bar { animation-iteration-count: 1; animation-duration: 0.2s; }
+.pz-preview[data-pz-motion="off"] .pz-pv-dot, .pz-preview[data-pz-motion="off"] .pz-pv-bar { animation: none; }
+
+@media (max-width: 900px) {
+  .pz-layout { grid-template-columns: minmax(0, 1fr); }
+  .pz-layout > .pz-preview-panel { grid-column: 1; grid-row: auto; position: static; order: -1; margin-bottom: 1rem; }
+}
+@media (max-width: 640px) {
+  .pz-options, .pz-swatches { grid-template-columns: minmax(0, 1fr); }
+  .pz-preview { min-height: 17rem; }
+}
+/* PERSONALIZE PAGE: END */
+
+
+/* AVATARS: round pictures / built-in icons for people (components/Avatar.tsx, AvatarPreview.tsx). Colours are variables only. */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box; overflow: hidden; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface-tint); vertical-align: middle; }
+.avatar-sm { width: 1.75rem; height: 1.75rem; }
+.avatar-md { width: 2.5rem; height: 2.5rem; }
+.avatar-lg { width: 4rem; height: 4rem; }
+.avatar-img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.avatar-ico { display: block; width: 78%; height: 78%; }
+.avatar-ico svg { display: block; }
+.avatar-ico-fill { fill: var(--brand); stroke: none; }
+.avatar-ico-line { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; }
+.avatar-ico-cut { fill: var(--surface); stroke: none; }
+/* "avatar + name" pairs */
+.person { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.avatar-name { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+/* AVATARS: END */
+
+/* AVATAR SETTINGS: student / teacher logos and personal-picture switches (/admin/personalize), "My profile" (/profile) and the Privacy page. Colours are variables only. */
+.pz-role-logo { margin-top: 0.8rem; }
+.pz-icon-row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.4rem 0 0.7rem; }
+.form .pz-icon-option { flex-direction: column; align-items: center; gap: 0.35rem; min-width: 6rem; padding: 0.6rem 0.7rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; font-weight: 400; transition: border-color 0.15s, background 0.15s; }
+.form .pz-icon-option:hover { border-color: var(--accent); }
+.form .pz-icon-option.is-selected { border-color: var(--brand); background: var(--surface-tint); }
+.form .pz-icon-option:has(input:focus-visible) { outline: 3px solid var(--focus-outline); outline-offset: 2px; }
+.pz-icon-empty { display: inline-flex; align-items: center; justify-content: center; width: 4rem; height: 4rem; font-size: 0.78rem; text-align: center; border: 1px dashed var(--border-strong); border-radius: 50%; }
+.form .pz-switch { padding: 0.35rem 0; }
+.form .pz-switch-sub { margin-left: 1.6rem; }
+.pz-pv-avatars { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid var(--border); }
+.pz-pv-avatar-group { display: inline-flex; align-items: center; gap: 0.4rem; }
+.pz-pv-avatar-label { font-size: 0.8rem; color: var(--muted); }
+.pz-history { margin-top: 1.5rem; }
+.pz-history-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.pz-history-row { display: flex; align-items: center; gap: 0.6rem; }
+.pf-page { max-width: 40rem; margin: 0 auto; }
+.pf-card { display: flex; flex-direction: column; gap: 1rem; }
+.pf-identity { display: flex; align-items: center; gap: 1rem; }
+.pf-name { margin: 0; font-size: 1.2rem; font-weight: 700; color: var(--heading); }
+.pf-form { display: flex; flex-direction: column; gap: 0.7rem; }
+.pf-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.pf-help { margin: 0; font-size: 0.88rem; }
+.pf-privacy { margin: 0; font-size: 0.9rem; }
+.pf-remove-form { display: inline-block; margin: 0; }
+.pf-remove-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin: 0.6rem 0; }
+.pf-privacy-page { max-width: 44rem; margin: 0 auto; }
+.pf-privacy-page ul { margin: 0.3rem 0 0.8rem; padding-left: 1.3rem; }
+@media (max-width: 640px) {
+  .form .pz-icon-option { min-width: 5rem; }
+  .pf-identity { align-items: flex-start; }
+}
+/* AVATAR SETTINGS: END */
+
+/* BOOKS */
+.books-toolbar { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: flex-end; }
+.books-toolbar label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 700; color: var(--ink); flex: 1 1 14rem; }
+.books-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 560px) {
+  .books-grid { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+}
+.book-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.book-card img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 7; object-fit: cover; background: var(--surface-tint); }
+.book-cover-ph { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 5 / 7; background: var(--surface-tint); color: var(--brand); }
+.book-meta { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.8rem 1rem 1rem; flex: 1 1 auto; align-items: flex-start; }
+.book-meta h3 { margin: 0; font-size: 1.05rem; color: var(--heading); overflow-wrap: anywhere; }
+.book-meta p { margin: 0; }
+.book-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--text); }
+.book-reader-head { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; margin-bottom: 0.8rem; }
+.book-reader-head h1 { flex: 1 1 100%; margin: 0; }
+.book-reader-head p { margin: 0; }
+.book-frame { display: block; width: 100%; height: 80vh; min-height: 28rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+
+/* BOOKS ADMIN */
+.table-scroll { overflow-x: auto; scrollbar-width: thin; }
+.bk-thumb { display: block; width: 3rem; height: 4rem; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); background: var(--surface-tint); }
+.bk-thumb-empty { background: var(--surface-tint); }
+.bk-actions-cell { display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-start; min-width: 8rem; }
+.bk-row-actions { display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; }
+.bk-copyright { margin: 0; }
+.bk-source { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem; }
+.bk-source p { margin: 0; }
+.bk-hint { margin: 0; }
+.bk-note { margin: -0.5rem 0 0; }
+.bk-classes { display: flex; flex-direction: column; gap: 0.1rem; margin-top: 0.4rem; padding-left: 1.6rem; }
+.bk-classes p { margin: 0.3rem 0 0; }
+.bk-progress { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+.bk-progress-bar { flex: 1 1 12rem; height: 0.9rem; accent-color: var(--brand); }
+@media (max-width: 640px) {
+  .bk-thumb { width: 2.4rem; height: 3.2rem; }
+}
+/* BOOKS ADMIN: END */
+.books-page { max-width: 70rem; }
+
+/* RETIRED QUESTIONS */
+.badge-retired { background: var(--surface); color: var(--muted); border: 1px dashed var(--border-strong); margin-left: 0; }
+.rt-row { display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-start; margin: 0.35rem 0 0; }
+.rt-restore { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.6rem 0 0; }
+/* RETIRED QUESTIONS: END */
+
+/* TEACHER CHECKING: the subject tick boxes on /admin/teachers */
+.ck-subjects { position: relative; display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-start; margin: 0; } /* relative: keeps the hidden legend inside the scrolling table */
+.ck-subject-list { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin: 0; padding: 0; border: 0; min-width: 12rem; }
+.ck-subject { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2rem; cursor: pointer; }
+.ck-actions { display: flex; flex-direction: column; gap: 0.75rem; } /* space between the messages and the buttons */
+.ck-open { white-space: nowrap; }
+/* TEACHER CHECKING: END */

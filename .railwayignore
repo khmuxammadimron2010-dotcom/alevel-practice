@@ -34,3 +34,6 @@ load-test/results/
 *.zip
 *.log
 .DS_Store
+
+# --- uploaded book PDFs kept in the local storage folder ---
+storage-local/

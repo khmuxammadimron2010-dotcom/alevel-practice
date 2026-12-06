@@ -39,6 +39,13 @@ async function seedSource(db: PGlite) {
       VALUES (1, 1, 'Two states', 3, '["Two states"]'::jsonb, 'Good', false, 'teacher', 'was unsure', 2, '2026-11-03T09:00:00Z'),
              (1, 2, '1', 1, NULL, NULL, false, 'code', NULL, NULL, NULL);
     INSERT INTO ai_usage (day, input_tokens, output_tokens, requests) VALUES ('2026-11-02', 12345, 678, 9);
+    INSERT INTO teacher_subjects (teacher_id, subject_id, assigned_by) VALUES (1, 1, 1);
+    UPDATE attempts SET checked_by = 1, checked_at = '2026-11-02T10:05:00Z' WHERE id = 1;
+    INSERT INTO books (title, subject_id, source, storage_key, file_size, original_name, visibility, created_by)
+      VALUES ('Past paper notes', 1, 'upload', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 4096, 'notes.pdf', 'classes', 1);
+    INSERT INTO book_classes (book_id, class_id) VALUES (1, 1);
+    INSERT INTO book_covers (book_id, data) VALUES (1, '\x52494646');
+    INSERT INTO books_audit (book_id, changed_by, action, summary) VALUES (1, 1, 'add', '{"title":"Past paper notes"}');
   `);
   await db.query("INSERT INTO question_images (question_id, content_type, data, version) VALUES (1, 'image/png', $1, 'v1')", [PICTURE]);
   await db.query("UPDATE mark_schemes SET image = $1, image_type = 'image/png' WHERE question_id = 1", [SCHEME_PICTURE]);
@@ -69,6 +76,10 @@ describe("moving content to a new database", () => {
     expect(Buffer.from(scheme.image).equals(SCHEME_PICTURE)).toBe(true);
     // The generated fingerprint was worked out again by the new database (so re-uploading a CSV still updates, not duplicates).
     expect((await target.query<{ text_hash: string }>("SELECT text_hash FROM questions WHERE id = 1")).rows[0].text_hash).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it("the content copy leaves the books out (they point at users)", () => {
+    for (const t of ["books", "book_classes", "book_covers", "books_audit"]) expect(CONTENT_TABLES).not.toContain(t);
   });
 
   it("does not touch students or the teacher account, and never changes the source", async () => {
@@ -118,7 +129,7 @@ describe("full backup and restore", () => {
   it("restores students (with their password hashes), tests, answers and the teacher's audit trail exactly", async () => {
     await target.exec("INSERT INTO users (email, name, password_hash, role) VALUES ('auto@created.test', 'Teacher', 'new-hash', 'admin')"); // what the app makes on its first start
     const dump = await exportTables(source, ALL_TABLES);
-    expect(summarize(dump)).toMatchObject({ users: 3, attempts: 1, answers: 2, ai_usage: 1 });
+    expect(summarize(dump)).toMatchObject({ users: 3, teacher_subjects: 1, attempts: 1, answers: 2, ai_usage: 1, books: 1, book_classes: 1, book_covers: 1, books_audit: 1 });
     await importDump(target, JSON.parse(JSON.stringify(dump)));
 
     for (const table of ALL_TABLES) expect(await everything(target, table), table).toBe(await everything(source, table));
@@ -135,5 +146,44 @@ describe("full backup and restore", () => {
     // content tables are not empty either, but even the users check alone must stop it
     await expect(importDump(target, await exportTables(source, ["users"]))).rejects.toThrow(/already has/);
     expect(await count(target, "users")).toBe(1);
+  });
+});
+
+describe("questions that point at users (owner_id, retired_by) and retired questions", () => {
+  // Question 1 is owned by the teacher and retired by them; question 2 is owned, not retired; question 3 has neither.
+  async function seedOwned(db: PGlite) {
+    await db.exec(`
+      UPDATE questions SET owner_id = 1, retired_at = '2026-11-20T08:00:00Z', retired_by = 1 WHERE id = 1;
+      UPDATE questions SET owner_id = 2 WHERE id = 2;
+    `);
+  }
+  const state = async (db: PGlite) =>
+    (await db.query<{ id: number; owner_id: number | null; retired_at: unknown; retired_by: number | null }>("SELECT id, owner_id, retired_at, retired_by FROM questions ORDER BY id")).rows;
+
+  it("the content copy works into an empty database: people are not copied, so owner and retired-by stay empty, but a retired question stays retired", async () => {
+    await seedOwned(source);
+    await importDump(target, JSON.parse(JSON.stringify(await exportTables(source, CONTENT_TABLES))));
+    const rows = await state(target);
+    expect(rows.map((r) => [r.owner_id, r.retired_by])).toEqual([[null, null], [null, null], [null, null]]);
+    expect(rows[0].retired_at).not.toBeNull();
+    expect(rows[1].retired_at).toBeNull();
+    expect(await count(target, "users")).toBe(0);
+  });
+
+  it("the full backup restores owner, retired-by and retired-at exactly", async () => {
+    await seedOwned(source);
+    await importDump(target, JSON.parse(JSON.stringify(await exportTables(source, ALL_TABLES))));
+    expect(JSON.stringify(await state(target))).toBe(JSON.stringify(await state(source)));
+    expect((await state(target))[0]).toMatchObject({ owner_id: 1, retired_by: 1 });
+  });
+
+  it("an older dump without the retired columns still imports", async () => {
+    const dump = JSON.parse(JSON.stringify(await exportTables(source, CONTENT_TABLES)));
+    for (const row of dump.tables.questions) {
+      delete row.retired_at;
+      delete row.retired_by;
+    }
+    await importDump(target, dump);
+    expect(await count(target, "questions")).toBe(3);
   });
 });

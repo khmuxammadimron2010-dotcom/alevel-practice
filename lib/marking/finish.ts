@@ -1,15 +1,31 @@
-// Finishing a test: lock it, mark everything code can mark, then queue or complete it.
+// Finishing a test: lock it, then hand it over for marking.
+//   Teacher checking (the default): NOTHING is marked here, not even MCQ or blank answers. Every finished test joins the
+//   queue ('queued') and waits for a teacher.
+//   MARKING_MODE=auto: mark everything code can mark, then queue (written answers, for the AI) or complete it.
 //
 // This is the ONLY place in phase 3 that reads the marking scheme. It runs on the server,
 // and what it returns to the caller is just a status word: never scheme text or correct answers.
+import type { PoolClient } from "pg";
 import { withTransaction } from "../db";
 import { markByCode } from "./mark-by-code";
+import { teachersMarkEverything } from "./mode";
 import { completeAttempt } from "./totals";
 
 export type FinishResult =
   | { result: "not_found" } // no such attempt for this student
   | { result: "finished"; status: "queued" | "done" } // we just finished it
   | { result: "already_finished" }; // it was finished before (double click, second tab): nothing changed
+
+/** Finished and waiting to be marked. Call it INSIDE the transaction that locked the attempt row. */
+async function queueAttempt(client: PoolClient, attemptId: number): Promise<void> {
+  await client.query(
+    `UPDATE attempts
+        SET status = 'queued', finished_at = now(), queued_at = now(),
+            max_total = (SELECT sum(q.max_marks)::int FROM answers ans JOIN questions q ON q.id = ans.question_id WHERE ans.attempt_id = $1)
+      WHERE id = $1`,
+    [attemptId],
+  );
+}
 
 export async function finishAttempt(attemptId: number, userId: number): Promise<FinishResult> {
   return withTransaction(async (client) => {
@@ -21,6 +37,12 @@ export async function finishAttempt(attemptId: number, userId: number): Promise<
     );
     if (!attempt.rows[0]) return { result: "not_found" };
     if (attempt.rows[0].status !== "in_progress") return { result: "already_finished" };
+
+    // Teachers check every test: the schemes are not even read.
+    if (teachersMarkEverything()) {
+      await queueAttempt(client, attemptId);
+      return { result: "finished", status: "queued" };
+    }
 
     // Every answer with its question type, max marks and scheme (scheme values stay in this function).
     const answers = await client.query<{
@@ -79,13 +101,7 @@ export async function finishAttempt(attemptId: number, userId: number): Promise<
 
     if (waitingForAi > 0) {
       // Long answers to mark: join the queue (phase 4's worker picks it up, oldest first).
-      await client.query(
-        `UPDATE attempts
-            SET status = 'queued', finished_at = now(), queued_at = now(),
-                max_total = (SELECT sum(q.max_marks)::int FROM answers ans JOIN questions q ON q.id = ans.question_id WHERE ans.attempt_id = $1)
-          WHERE id = $1`,
-        [attemptId],
-      );
+      await queueAttempt(client, attemptId);
       return { result: "finished", status: "queued" };
     }
 

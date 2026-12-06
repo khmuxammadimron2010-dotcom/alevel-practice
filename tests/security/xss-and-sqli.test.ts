@@ -13,6 +13,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { testAdmin } from "../helpers/test-admin";
 
+vi.mock("@/components/Avatar", async () => (await import("../helpers/sync-avatar")).syncAvatarModule());
 vi.mock("@/lib/db", async () => (await import("../helpers/pglite")).createMemoryDbModule());
 vi.mock("next/headers", async () => (await import("./env")).headersModule());
 vi.mock("next/navigation", async () => (await import("./env")).navigationModule());
@@ -62,7 +63,7 @@ describe("9a. raw-HTML sinks in the source code", () => {
   const SINK = /dangerouslySetInnerHTML|\.innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\s*\(|new Function\s*\(|srcdoc|createContextualFragment|javascript:/;
 
   it("the only raw-HTML sink in the whole app is the theme script in app/layout.tsx", () => {
-    const hits = files.flatMap((f) => fs.readFileSync(f, "utf8").split("\n").map((line, i) => ({ f: path.relative(ROOT, f), i: i + 1, line })).filter((x) => SINK.test(x.line) && !/^\s*(\/\/|\*|\/\*)/.test(x.line)));
+    const hits = files.flatMap((f) => fs.readFileSync(f, "utf8").split("\n").map((line, i) => ({ f: path.relative(ROOT, f).split(path.sep).join("/"), i: i + 1, line })).filter((x) => SINK.test(x.line) && !/^\s*(\/\/|\*|\/\*)/.test(x.line)));
     expect(hits.map((h) => h.f)).toEqual(["app/layout.tsx"]); // exactly one line, in the root layout (the line number moves when the menu changes)
   });
 
@@ -75,7 +76,7 @@ describe("9a. raw-HTML sinks in the source code", () => {
   });
 
   it("no page builds a link or image address from user text except question images, which the upload only allows as https://, http:// or a /path", () => {
-    const hrefs = files.filter((f) => f.endsWith(".tsx")).flatMap((f) => fs.readFileSync(f, "utf8").split("\n").filter((l) => /(href|src|action|formAction)=\{[^}]*(\.|\[)[^}]*\}/.test(l) && !/Link href=\{`\/|href=\{`\/|href=\{`\?|attemptId|\.id\b|\.id\}|\/admin|\/test\/|\/subjects/.test(l)).map((l) => `${path.relative(ROOT, f)}: ${l.trim()}`));
+    const hrefs = files.filter((f) => f.endsWith(".tsx")).flatMap((f) => fs.readFileSync(f, "utf8").split("\n").filter((l) => /(href|src|action|formAction)=\{[^}]*(\.|\[)[^}]*\}/.test(l) && !/Link href=\{`\/|href=\{`\/|href=\{`\?|attemptId|\.id\b|\.id\}|\/admin|\/test\/|\/subjects|source\.(?:previewUrl|viewUrl)/.test(l)).map((l) => `${path.relative(ROOT, f)}: ${l.trim()}`));
     expect(hrefs.filter((h) => !/imageUrl|image_url/.test(h))).toEqual([]);
   });
 
@@ -252,8 +253,15 @@ describe("9b. stored XSS: every page that shows planted payload text shows it as
     const shownOn = rendered.filter((r) => where.test(r.page) && r.html.includes(tag));
     expect(shownOn.length, `${tag} was never displayed on a page matching ${where}`).toBeGreaterThan(0);
     for (const s of shownOn) {
-      const i = s.html.indexOf(tag);
-      const near = s.html.slice(Math.max(0, i - 120), i + 60);
+      // The round avatar next to a name is OUR markup (an <svg> icon or an <img>): leave it out, so only the typed text is judged.
+      const html = s.html.replace(/<span class="avatar avatar-(?:sm|md|lg)">(?:<span class="avatar-ico"[^>]*><svg[\s\S]*?<\/svg><\/span>|<img class="avatar-img"[^>]*>)<\/span>/g, "");
+      const i = html.indexOf(tag);
+      if (i < 0) {
+        // the text is shown only as the avatar's label (aria-label / alt): React must have escaped it inside the attribute
+        expect(s.html, `${s.page}: avatar label of ${tag}`).not.toMatch(/(?:aria-label|alt)="[^"]*[<>][^"]*"/);
+        continue;
+      }
+      const near = html.slice(Math.max(0, i - 120), i + 60);
       expect(near, `${s.page} near ${tag}`).not.toMatch(/<script|<img|<svg/i);
       expect(near, `${s.page} near ${tag} should be escaped`).toMatch(/&lt;|&quot;|&#x27;|&gt;|XSS-/);
     }
@@ -437,7 +445,7 @@ describe("10. SQL injection through every input, search and filter", () => {
       const src = fs.readFileSync(f, "utf8");
       for (const m of src.matchAll(/(?:query|exec)(?:<[^>]*>)?\(\s*`([^`]*)`/gs)) for (const x of m[1].matchAll(/\$\{([^}]*)\}/g)) interpolations.push(`${path.relative(ROOT, f)}: ${x[1].trim()}`);
     }
-    const SAFE = /^(whereSql|classSql|inScope|condition|idParam|dir|REVIEW_PAGE_SIZE|PAGE_SIZE|STUDENTS_PAGE_SIZE|STUDENT_ATTEMPTS_PAGE_SIZE|where\.join\(" AND "\)|onlyUnfinished \? "AND a\.status = 'in_progress'" : ""|\(page - 1\) \* (?:PAGE_SIZE|(?:REVIEW|STUDENTS)_PAGE_SIZE)|\(pageNo - 1\) \* STUDENT_ATTEMPTS_PAGE_SIZE)$/;
+    const SAFE = /^(where\.sql|where|extra|COVER|ORDER|whereSql|classSql|inScope|condition|idParam|dir|REVIEW_PAGE_SIZE|PAGE_SIZE|STUDENTS_PAGE_SIZE|STUDENT_ATTEMPTS_PAGE_SIZE|where\.join\(" AND "\)|onlyUnfinished \? "AND a\.status = 'in_progress'" : ""|HAS_TEACHER_SQL|WAITING_SQL|mayCheckSql\("\$[12]"\)|CHECK_PAGE_SIZE|\(page - 1\) \* CHECK_PAGE_SIZE|\(page - 1\) \* (?:PAGE_SIZE|(?:REVIEW|STUDENTS)_PAGE_SIZE)|\(pageNo - 1\) \* STUDENT_ATTEMPTS_PAGE_SIZE)$/;
     expect(interpolations.length).toBeGreaterThan(5);
     expect(interpolations.filter((i) => !SAFE.test(i.split(": ").slice(1).join(": ")))).toEqual([]);
   });

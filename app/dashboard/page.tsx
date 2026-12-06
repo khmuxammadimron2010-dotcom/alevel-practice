@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { requireStudent } from "@/lib/auth";
+import { Avatar } from "@/components/Avatar";
+import { avatarPropsFor } from "@/lib/avatars-view";
+import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { listSubjectCards } from "@/lib/student/catalog";
 import { listMyAttempts } from "@/lib/student/attempts";
-import { getMyProgress } from "@/lib/student/progress";
-import { getMyWeakTopics } from "@/lib/student/weak-topics";
+import { getMyDashboardResults } from "@/lib/student/progress";
+import { teachersMarkEverything } from "@/lib/teacher-checking";
 import { startTestAction } from "@/app/actions/attempts";
 import { ProgressChart } from "@/components/ProgressChart";
 import { logoutEverywhereAction } from "@/app/actions/auth";
@@ -12,15 +15,18 @@ import { SubjectTile } from "@/components/SubjectTile";
 export const metadata = { title: "My tests" };
 
 // Student home: continue an unfinished test, pick a subject to practise, see my progress.
-// Four small indexed queries, run in parallel (one wave). No client JavaScript on this page.
+// Three small indexed queries, run in parallel (one wave). No client JavaScript on this page.
 export default async function DashboardPage() {
   const user = await requireStudent();
-  const [subjects, unfinished, progress, weakTopics] = await Promise.all([
+  const [subjects, unfinished, { progress, weakTopics }, settings] = await Promise.all([
     listSubjectCards(),
     listMyAttempts(user.id, true),
-    getMyProgress(user.id),
-    getMyWeakTopics(user.id),
+    getMyDashboardResults(user.id), // chart numbers + weak topics from one query
+    getEffectiveSiteSettings(), // cached in memory: no query
   ]);
+
+  // When teachers check the tests, only a CHECKED test has a score, so the wording says so.
+  const teacherChecks = teachersMarkEverything();
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -31,11 +37,15 @@ export default async function DashboardPage() {
       <header className="stu-hero">
         <div className="stu-hero-text">
           <p className="stu-date">{today}</p>
-          <h1>Welcome, {firstName}</h1>
+          {/* The student's OWN picture only (never anybody else's). */}
+          <h1 className="person">
+            <Avatar {...avatarPropsFor(user, { id: user.id, name: user.name, role: "student", avatarVersion: user.avatarVersion }, settings)} size="md" />
+            <span>Welcome, {firstName}</span>
+          </h1>
           {user.className && <p className="muted stu-class">Class: {user.className}</p>}
         </div>
         <dl className="stu-hero-stats">
-          <div><dt>Tests finished</dt><dd>{progress.points.length}</dd></div>
+          <div><dt>{teacherChecks ? "Tests marked" : "Tests finished"}</dt><dd>{progress.points.length}</dd></div>
           <div><dt>Unfinished</dt><dd>{unfinished.length}</dd></div>
           <div><dt>Subjects</dt><dd>{subjects.length}</dd></div>
         </dl>
@@ -73,7 +83,10 @@ export default async function DashboardPage() {
               <circle cx="24" cy="24" r="18" /><circle cx="24" cy="24" r="10" /><circle cx="24" cy="24" r="2.5" />
             </svg>
             <p className="muted">
-              Finish a test and your weakest topics will show up here. Not sure how it works? Read the{" "}
+              {teacherChecks
+                ? "When your teacher has checked a test, your weakest topics will show up here."
+                : "Finish a test and your weakest topics will show up here."}{" "}
+              Not sure how it works? Read the{" "}
               <Link href="/help">help page</Link>.
             </p>
           </div>
@@ -143,6 +156,7 @@ export default async function DashboardPage() {
 
       <ProgressChart
         points={progress.points}
+        emptyText={teacherChecks ? "Nothing to show yet. Your scores will appear here when your teacher has checked a test." : undefined}
         averages={[
           { title: "Average per subject", rows: progress.bySubject },
           { title: "Average per topic", rows: progress.byTopic },

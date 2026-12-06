@@ -31,6 +31,15 @@ import {
   serialiseMatchAnswer,
   splitBlankText,
 } from "@/lib/question-answer";
+import {
+  MAX_ANSWER_CHARS,
+  findQuestionParts,
+  maxCharsPerPart,
+  parsePartAnswers,
+  rowsForMarks,
+  serialisePartAnswers,
+  type QuestionLayout,
+} from "@/lib/question-parts";
 
 type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "login" | "error";
 
@@ -42,11 +51,48 @@ const DOM_CHECK_MS = 4000;
 const LETTERS = "ABCDEFGH";
 
 /**
- * What is REALLY on the screen for a fill_blank or match question, as the JSON text that gets saved. Null if the boxes are not on
- * the page. (fill_blank: one text box per blank, data-part = the blank's number from 0; match: one radio group per item, named
- * `q<id>-item<k>`.) Reading the boxes themselves means typing, autofill and clicks are all noticed the same way.
+ * A multi-part LONG question shown with one answer box per part (lib/question-parts.ts): the parts, their labels, the
+ * answer per part when the page opened, and the longest text one box may hold. Null = the single big box, as before:
+ * the question has no parts, OR an answer was already saved in another form (e.g. one free text from before the part
+ * boxes existed). That old text is shown untouched in the single box rather than squeezed into the first part's box,
+ * where it would be stored (and marked) as the answer to that one part only. Worked out once per question.
+ */
+type PartMode = { layout: QuestionLayout; labels: string[]; initial: string[]; maxChars: number };
+const partModes = new WeakMap<TestQuestion, PartMode | null>();
+
+function partMode(q: TestQuestion): PartMode | null {
+  if (q.type !== "long") return null;
+  if (partModes.has(q)) return partModes.get(q) ?? null;
+  let mode: PartMode | null = null;
+  const layout = findQuestionParts(q.text, q.maxMarks);
+  if (layout) {
+    const labels = layout.parts.map((p) => p.label);
+    const initial = parsePartAnswers(q.answer ?? "", labels);
+    if (initial) mode = { layout, labels, initial, maxChars: maxCharsPerPart(labels) };
+  }
+  partModes.set(q, mode);
+  return mode;
+}
+
+/**
+ * What is REALLY on the screen for a fill_blank, match or multi-part long question, as the text that gets saved. Null if the
+ * boxes are not on the page. (fill_blank: one text box per blank, data-part = the blank's number from 0; match: one radio group
+ * per item, named `q<id>-item<k>`; long with parts: one textarea per part, data-part = the part's number from 0.) Reading the
+ * boxes themselves means typing, autofill and clicks are all noticed the same way.
  */
 function readStructured(q: TestQuestion): string | null {
+  if (q.type === "long") {
+    const mode = partMode(q);
+    if (!mode) return null;
+    const boxes = document.querySelectorAll<HTMLTextAreaElement>(`textarea[data-qid="${q.id}"][data-part]`);
+    if (boxes.length === 0) return null;
+    const values = mode.labels.map(() => "");
+    boxes.forEach((box) => {
+      const k = Number(box.dataset.part);
+      if (Number.isInteger(k) && k >= 0 && k < values.length) values[k] = box.value;
+    });
+    return serialisePartAnswers(mode.labels, values);
+  }
   if (q.type === "fill_blank") {
     const boxes = document.querySelectorAll<HTMLInputElement>(`input[data-qid="${q.id}"][data-part]`);
     if (boxes.length === 0) return null;
@@ -73,6 +119,11 @@ function readStructured(q: TestQuestion): string | null {
 function canonical(q: TestQuestion, text: string): string {
   if (q.type === "fill_blank") return serialiseFillAnswer(parseFillAnswer(text, q.blankCount ?? undefined));
   if (q.type === "match") return serialiseMatchAnswer(parseMatchAnswer(text, q.items?.length ?? undefined));
+  const mode = partMode(q);
+  if (mode) {
+    const values = parsePartAnswers(text, mode.labels);
+    return values ? serialisePartAnswers(mode.labels, values) : text;
+  }
   return text;
 }
 
@@ -102,7 +153,7 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   error: "Something went wrong while saving. We will try again.",
 };
 
-export function TestForm({ attemptId, questions }: { attemptId: number; questions: TestQuestion[] }) {
+export function TestForm({ attemptId, questions, teacherChecks = false }: { attemptId: number; questions: TestQuestion[]; teacherChecks?: boolean }) {
   const router = useRouter();
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [confirming, setConfirming] = useState(false);
@@ -137,7 +188,7 @@ export function TestForm({ attemptId, questions }: { attemptId: number; question
       if (q.type === "mcq") {
         const chosen = document.querySelector<HTMLInputElement>(`input[name="q${q.id}"]:checked`);
         value = chosen ? chosen.value : null; // (a chosen option cannot be un-chosen)
-      } else if (q.type === "fill_blank" || q.type === "match") {
+      } else if (q.type === "fill_blank" || q.type === "match" || partMode(q)) {
         value = readStructured(q);
         // Compare in the standard form, so an untouched question saved as "" is not mistaken for a change.
         if (value !== null && value === canonical(q, latest.current[q.id])) value = null;
@@ -292,7 +343,9 @@ export function TestForm({ attemptId, questions }: { attemptId: number; question
         {STATUS_TEXT[status]}
       </div>
 
-      {questions.map((q, i) => (
+      {questions.map((q, i) => {
+        const parts = partMode(q); // multi-part long question with one box per part (null = one big box)
+        return (
         <section className="card question" key={q.id}>
           <div className="q-head">
             <strong>Question {i + 1}</strong>
@@ -325,6 +378,9 @@ export function TestForm({ attemptId, questions }: { attemptId: number; question
                 ),
               )}
             </p>
+          ) : parts ? (
+            // Only the context above the parts (the parts follow, each with its own box; the "start each answer with its label" line is not needed).
+            parts.layout.intro !== "" && <p className="q-text">{parts.layout.intro}</p>
           ) : (
             <p className="q-text">{q.text}</p>
           )}
@@ -410,20 +466,55 @@ export function TestForm({ attemptId, questions }: { attemptId: number; question
             />
           )}
 
-          {q.type === "long" && (
+          {q.type === "long" && parts && (
+            // Like an exam paper: each part's label, text and [marks], with its own answer space directly underneath.
+            // A stem (a labelled line without marks, e.g. "(c) Unicode is a different character set.") is shown in its place, without a box.
+            <div className="qt-parts">
+              {parts.layout.items.map((item, k) => (
+                <div className="qt-part" key={k}>
+                  <span className="qt-part-label">{item.label}</span>
+                  {item.text !== "" && <span className="qt-part-text">{item.text}</span>}
+                  {item.kind === "part" && (
+                    <>
+                      <span className="qt-part-marks">
+                        [{item.marks}]<span className="sr-only"> mark{item.marks === 1 ? "" : "s"}</span>
+                      </span>
+                      <textarea
+                        className="qt-part-answer"
+                        data-qid={q.id}
+                        data-part={item.index}
+                        defaultValue={parts.initial[item.index]}
+                        rows={rowsForMarks(item.marks)}
+                        maxLength={parts.maxChars}
+                        aria-label={`Your answer to part ${item.label} of question ${i + 1}`}
+                        placeholder={`Write your answer to ${item.label} here`}
+                        onChange={() => {
+                          const text = readStructured(q);
+                          if (text !== null) changed(q.id, text);
+                        }}
+                      />
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {q.type === "long" && !parts && (
             <textarea
               className="answer-long"
               data-qid={q.id}
               defaultValue={q.answer}
               rows={8}
-              maxLength={20000}
+              maxLength={MAX_ANSWER_CHARS}
               aria-label={`Your answer to question ${i + 1}`}
               placeholder="Write your answer here"
               onChange={(e) => changed(q.id, e.target.value)}
             />
           )}
         </section>
-      ))}
+        );
+      })}
 
       <div className="card section finish-box">
         {!confirming ? (
@@ -437,10 +528,16 @@ export function TestForm({ attemptId, questions }: { attemptId: number; question
               You have answered {answered} of {questions.length} question{questions.length === 1 ? "" : "s"}.
               <br />
               <strong>After you finish you cannot change your answers.</strong>
+              {teacherChecks && (
+                <>
+                  <br />
+                  Your teacher will check the test. You will see your score when they have finished.
+                </>
+              )}
             </p>
             <div className="toolbar">
               <button type="button" className="btn" onClick={finish} disabled={finishing}>
-                {finishing ? "Finishing…" : "Yes, finish and mark my test"}
+                {finishing ? "Finishing…" : teacherChecks ? "Yes, finish and hand in my test" : "Yes, finish and mark my test"}
               </button>
               <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={finishing}>
                 No, keep working

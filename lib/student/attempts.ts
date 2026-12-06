@@ -6,9 +6,11 @@
 //   2. EVERY query is tied to the logged-in student's id (`user_id = $…`). A student can
 //      only ever open, save or look at their own attempts; for anyone else's we behave as
 //      if the attempt does not exist.
-import { query } from "../db";
+import { query, withTransaction } from "../db";
 import { isUniqueViolation } from "../pg-errors";
 import { answerShape } from "../question-answer";
+import { MAX_ANSWER_CHARS } from "../question-parts";
+import { teachersMarkEverything } from "../teacher-checking";
 import { STUDENT_UI_TYPES } from "./question-types";
 
 export type Level = "AS" | "A2";
@@ -28,6 +30,8 @@ const MAX_RECENT_STARTS = 10; // across all topics per 15 min (blocks AI-queue f
  * If the student already has an UNFINISHED attempt of the same test, that one is
  * resumed instead of creating a duplicate. The question list is fixed at the moment
  * the attempt is created (one empty `answers` row per question).
+ * RETIRED questions are left out of a NEW attempt only: an unfinished one keeps its
+ * questions and is resumed even if all of them have been retired since.
  */
 export async function startOrResumeAttempt(userId: number, topicId: number, level: Level | null): Promise<StartResult> {
   const findOpen = async (): Promise<number | undefined> => {
@@ -40,11 +44,13 @@ export async function startOrResumeAttempt(userId: number, topicId: number, leve
   };
 
   // The three reads do not depend on each other, so they run at the same time (one wait, not three).
-  // They are still looked at in the old order: unknown topic, no questions, resume, then the cooldowns.
+  // They are looked at in this order: unknown topic, resume, no questions, then the cooldowns.
   const [[topic], open, [limits]] = await Promise.all([
     query<{ subject_id: number; n: number }>(
       `SELECT t.subject_id, count(q.id)::int AS n
-         FROM topics t LEFT JOIN questions q ON q.topic_id = t.id AND ($2::text IS NULL OR q.level = $2::text) AND q.type = ANY($3::text[])
+         FROM topics t
+         LEFT JOIN questions q ON q.topic_id = t.id AND ($2::text IS NULL OR q.level = $2::text) AND q.type = ANY($3::text[])
+                              AND q.retired_at IS NULL
         WHERE t.id = $1
         GROUP BY t.id`,
       [topicId, level, STUDENT_UI_TYPES],
@@ -65,9 +71,9 @@ export async function startOrResumeAttempt(userId: number, topicId: number, leve
     ),
   ]);
   if (!topic) return { ok: false, error: "That topic does not exist.", reason: "empty" };
-  if (topic.n === 0) return { ok: false, error: "There are no questions for that choice yet.", reason: "empty" };
-
   if (open) return { ok: true, attemptId: open, resumed: true };
+
+  if (topic.n === 0) return { ok: false, error: "There are no questions for that choice yet.", reason: "empty" };
 
   if (limits && limits.topic_recent >= MAX_RECENT_TOPIC_FINISHES) {
     return { ok: false, error: "Please wait a few minutes before retaking this test.", reason: "cooldown" };
@@ -85,7 +91,7 @@ export async function startOrResumeAttempt(userId: number, topicId: number, leve
        ), new_answers AS (
          INSERT INTO answers (attempt_id, question_id)
          SELECT na.id, q.id FROM new_attempt na, questions q
-          WHERE q.topic_id = $3 AND ($4::text IS NULL OR q.level = $4::text) AND q.type = ANY($5::text[])
+          WHERE q.topic_id = $3 AND ($4::text IS NULL OR q.level = $4::text) AND q.type = ANY($5::text[]) AND q.retired_at IS NULL
        )
        SELECT id FROM new_attempt`,
       [userId, topic.subject_id, topicId, level, STUDENT_UI_TYPES],
@@ -99,6 +105,46 @@ export async function startOrResumeAttempt(userId: number, topicId: number, leve
     }
     throw err;
   }
+}
+
+// --- start again with the new questions ----------------------------------------------
+
+export type RestartResult =
+  | { ok: true; attemptId: number }
+  | { ok: false; reason: "not_found" | "nothing_replaced" | "empty" | "cooldown"; subjectId?: number };
+
+/**
+ * "Start again": an UNFINISHED test that contains RETIRED questions (e.g. picture questions replaced by text versions)
+ * is thrown away (the attempt and its unsubmitted answers; answers go with it, ON DELETE CASCADE) and a fresh test
+ * of the same topic + level is started with the questions in use now. Only this student's own attempt, only while it
+ * is still in progress (never a finished / marked one), and only when it really has a retired question.
+ * Before anything is removed it checks that the topic still has questions, so the student is never left with nothing.
+ */
+export async function restartAttemptWithNewQuestions(userId: number, attemptId: number): Promise<RestartResult> {
+  const removed = await withTransaction(async (client) => {
+    const rows = await client.query<{ subject_id: number; topic_id: number | null; level: Level | null; retired: number; in_use: number }>(
+      `SELECT a.subject_id, a.topic_id, a.level,
+              (SELECT count(*) FROM answers an JOIN questions q ON q.id = an.question_id
+                WHERE an.attempt_id = a.id AND q.retired_at IS NOT NULL)::int AS retired,
+              (SELECT count(*) FROM questions q
+                WHERE q.topic_id = a.topic_id AND (a.level IS NULL OR q.level = a.level)
+                  AND q.type = ANY($3::text[]) AND q.retired_at IS NULL)::int AS in_use
+         FROM attempts a
+        WHERE a.id = $1 AND a.user_id = $2 AND a.status = 'in_progress'
+        FOR UPDATE OF a`,
+      [attemptId, userId, STUDENT_UI_TYPES],
+    );
+    const a = rows.rows[0];
+    if (!a || a.topic_id === null) return { ok: false as const, reason: "not_found" as const };
+    if (a.retired === 0) return { ok: false as const, reason: "nothing_replaced" as const };
+    if (a.in_use === 0) return { ok: false as const, reason: "empty" as const, subjectId: a.subject_id };
+    await client.query("DELETE FROM attempts WHERE id = $1 AND user_id = $2 AND status = 'in_progress'", [attemptId, userId]);
+    return { ok: true as const, topicId: a.topic_id, level: a.level, subjectId: a.subject_id };
+  });
+  if (!removed.ok) return removed;
+  const started = await startOrResumeAttempt(userId, removed.topicId, removed.level);
+  if (!started.ok) return { ok: false, reason: started.reason === "cooldown" ? "cooldown" : "empty", subjectId: removed.subjectId };
+  return { ok: true, attemptId: started.attemptId };
 }
 
 // --- the test page -------------------------------------------------------------------
@@ -124,6 +170,7 @@ export type AttemptInfo = {
   subject: string;
   topic: string | null;
   level: string | null;
+  replacedCount: number; // how many of this test's questions have been retired (replaced) since it was started
 };
 
 /**
@@ -138,7 +185,9 @@ export async function getTestForUser(
 ): Promise<{ attempt: AttemptInfo; questions: TestQuestion[] } | null> {
   const [attempts, questions] = await Promise.all([
     query<AttemptInfo>(
-      `SELECT a.id, a.status, s.name AS subject, t.name AS topic, a.level
+      `SELECT a.id, a.status, s.name AS subject, t.name AS topic, a.level,
+              (SELECT count(*) FROM answers an JOIN questions q ON q.id = an.question_id
+                WHERE an.attempt_id = a.id AND q.retired_at IS NOT NULL)::int AS "replacedCount"
          FROM attempts a
          JOIN subjects s ON s.id = a.subject_id
          LEFT JOIN topics t ON t.id = a.topic_id
@@ -172,7 +221,8 @@ export async function getTestForUser(
  */
 export type SaveResult = "saved" | "not_found" | "finished" | "invalid" | "stale";
 
-const MAX_ANSWER_CHARS = 20_000;
+// The longest answer text (20,000 characters). Shared with the test page (lib/question-parts.ts): a multi-part long answer is
+// still ONE text ("▶ (a)" header lines + the answer per part), and each part's box is limited so the whole text fits.
 
 /**
  * Save one answer (autosave calls this while the student types). ONE statement:
@@ -275,15 +325,20 @@ export type AttemptListRow = {
 /**
  * The marks of one attempt. Null if it is missing OR belongs to someone else. NEVER includes the scheme.
  * Both queries run at the same time and both are tied to `user_id` (see getTestForUser).
+ *
+ * When teachers check the tests, a test that is not 'done' gives NO marks, feedback, marker or total: teachers save
+ * draft marks before they finish, and the student must not see them. This is decided inside the SQL, so the drafts
+ * never even leave the database. (With automatic marking the marks known so far are shown, as before.)
  */
 export async function getResultsForUser(
   attemptId: number,
   userId: number,
 ): Promise<{ attempt: AttemptListRow; rows: ResultRow[] } | null> {
+  const partMarksVisible = !teachersMarkEverything();
   const [attempts, rows] = await Promise.all([
     query<AttemptListRow>(
       `SELECT a.id, a.status, a.started_at AS "startedAt", s.name AS subject, t.name AS topic, a.level,
-              a.total_mark AS "totalMark", a.max_total AS "maxTotal"
+              CASE WHEN a.status = 'done' THEN a.total_mark END AS "totalMark", a.max_total AS "maxTotal"
          FROM attempts a
          JOIN subjects s ON s.id = a.subject_id
          LEFT JOIN topics t ON t.id = a.topic_id
@@ -292,14 +347,17 @@ export async function getResultsForUser(
     ),
     query<ResultRow>(
       `SELECT q.id AS "questionId", q.type, q.text, q.options, q.items, q.blank_count AS "blankCount", q.max_marks AS "maxMarks",
-              q.image_url AS "imageUrl", ans.answer_text AS answer, ans.mark, ans.marked_by AS "markedBy", ans.feedback,
-              ans.needs_review AS "needsReview"
+              q.image_url AS "imageUrl", ans.answer_text AS answer,
+              CASE WHEN a.status = 'done' OR $3::boolean THEN ans.mark END AS mark,
+              CASE WHEN a.status = 'done' OR $3::boolean THEN ans.marked_by END AS "markedBy",
+              CASE WHEN a.status = 'done' OR $3::boolean THEN ans.feedback END AS feedback,
+              (ans.needs_review AND (a.status = 'done' OR $3::boolean)) AS "needsReview"
          FROM attempts a
          JOIN answers ans ON ans.attempt_id = a.id
          JOIN questions q ON q.id = ans.question_id
         WHERE a.id = $1 AND a.user_id = $2
         ORDER BY q.id`,
-      [attemptId, userId],
+      [attemptId, userId, partMarksVisible],
     ),
   ]);
   if (!attempts[0]) return null;
@@ -310,7 +368,7 @@ export async function getResultsForUser(
 export async function listMyAttempts(userId: number, onlyUnfinished = false): Promise<AttemptListRow[]> {
   return query<AttemptListRow>(
     `SELECT a.id, a.status, a.started_at AS "startedAt", s.name AS subject, t.name AS topic, a.level,
-            a.total_mark AS "totalMark", a.max_total AS "maxTotal"
+            CASE WHEN a.status = 'done' THEN a.total_mark END AS "totalMark", a.max_total AS "maxTotal"
        FROM attempts a
        JOIN subjects s ON s.id = a.subject_id
        LEFT JOIN topics t ON t.id = a.topic_id

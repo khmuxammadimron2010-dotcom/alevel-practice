@@ -53,7 +53,7 @@ export function QuestionForm({ action, initial, questionId, submitLabel, subject
         <label>
           Type
           <select name="type" value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="long">long (AI marks it after the test)</option>
+            <option value="long">long (written answer)</option>
             <option value="short">short (exact answer)</option>
             <option value="mcq">mcq (multiple choice)</option>
             <option value="fill_blank">fill_blank (type words into blanks)</option>

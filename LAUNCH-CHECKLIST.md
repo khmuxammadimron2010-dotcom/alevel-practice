@@ -38,6 +38,17 @@ The idea: start **small** (one class, a few students first), watch it for a week
 - [ ] You told the school (or whoever is responsible) that student names, emails and answers are stored on this site and that answers are sent to an AI service to be marked.
 - [ ] Students' passwords are never visible to anyone (they are stored scrambled). If a student forgets theirs, use the teacher's **Reset password** button.
 
+## 3b. Books
+
+- [ ] **Decide how books are added:** Google Drive links (nothing to set up) and/or uploaded PDFs (needs file storage). Steps are in [README.md](README.md), section "Books".
+- [ ] **If you use uploads:** the five storage variables (`STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_REGION`) are set on Railway, and the site was redeployed. The Add a book form shows **Upload a PDF**.
+- [ ] **The R2 bucket is PRIVATE:** no public access / `r2.dev` address, no custom domain, and the API token is limited to that one bucket (Object Read & Write).
+- [ ] **Test upload:** upload one small PDF as the Hakimov, open it as a student (and, on a phone, check it shows; "open it in a new tab" is the fallback).
+- [ ] **Test the walls:** a **Hidden** book, a **Teachers only** book and a book for **another class** do NOT appear for a test student, and typing their address (`/books/<number>`) gives "not found". Download buttons appear only for books where you ticked **Allow download**.
+- [ ] **Test a Drive book** the same way (open it as a student; remember Drive's own Download setting is separate from ours).
+- [ ] **Copyright:** you have the right to share every book you add (the add form reminds you). Keep the site private, as in section 3.
+- [ ] **Backups:** you know the PDF files are NOT in the database backup; the originals are kept somewhere else.
+
 ## 4. Test with 2 or 3 students FIRST
 
 Before any class uses it, ask 2 or 3 trusted students (or friends on their own phones) to do this. Watch what happens.

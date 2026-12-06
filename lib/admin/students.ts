@@ -8,6 +8,7 @@ export const STUDENTS_PAGE_SIZE = 100;
 export type StudentRow = {
   id: number;
   name: string;
+  avatarVersion: number | string | null; // only the picture's version number, never the picture
   email: string;
   classId: number | null;
   className: string | null;
@@ -44,14 +45,14 @@ export async function listStudents(filters: StudentFilters): Promise<{ rows: Stu
 
   const found = await query<StudentRow & { total: number }>(
     `WITH page AS (
-       SELECT u.id, u.name, u.email, u.class_id, c.name AS class_name, u.created_at,
+       SELECT u.id, u.name, u.avatar_version, u.email, u.class_id, c.name AS class_name, u.created_at,
               (count(*) OVER ())::int AS total
          FROM users u LEFT JOIN classes c ON c.id = u.class_id
         WHERE ${where.join(" AND ")}
         ORDER BY lower(u.name), u.id
         LIMIT ${STUDENTS_PAGE_SIZE} OFFSET ${(page - 1) * STUDENTS_PAGE_SIZE}
      )
-     SELECT p.id, p.name, p.email, p.class_id AS "classId", p.class_name AS "className",
+     SELECT p.id, p.name, p.avatar_version AS "avatarVersion", p.email, p.class_id AS "classId", p.class_name AS "className",
             p.created_at AS "createdAt", p.total,
             coalesce(st.tests, 0)::int AS "testsFinished", st.average AS "averagePercent"
        FROM page p
@@ -71,7 +72,8 @@ export async function listStudents(filters: StudentFilters): Promise<{ rows: Stu
     return { rows: found.map(({ total: _total, ...row }) => row), total: found[0].total };
   }
   // No rows: either nobody matches, or the page number is past the end. Only in the
-  // second case is the total not zero, so count separately (rare).
+  // second case is the total not zero, so count separately (rare). An empty FIRST page means nobody matches.
+  if (page === 1) return { rows: [], total: 0 };
   const [{ count }] = await query<{ count: number }>(
     `SELECT count(*)::int AS count FROM users u WHERE ${where.join(" AND ")}`,
     params,

@@ -5,6 +5,7 @@
 // are teacher-only; nothing here may ever be imported by a student page (a test scans for that).
 import { query, withTransaction } from "../db";
 import { normalise } from "../marking/mark-by-code";
+import { teachersMarkEverything } from "../marking/mode";
 
 // --- the list of answers that need review ---------------------------------------------------------
 
@@ -16,6 +17,7 @@ export type ReviewListRow = {
   attemptId: number;
   studentId: number;
   studentName: string;
+  studentAvatarVersion: number | string | null; // picture version number only
   className: string | null;
   questionText: string;
   mark: number | null; // the AI's mark
@@ -37,7 +39,7 @@ export async function listReviewAnswers(filters: { classId?: number; order: Revi
 
   // answers_needs_review_idx (a small partial index) finds the flagged answers; everything else joins on primary keys.
   const found = await query<ReviewListRow & { total: number }>(
-    `SELECT ans.id AS "answerId", a.id AS "attemptId", u.id AS "studentId", u.name AS "studentName", c.name AS "className",
+    `SELECT ans.id AS "answerId", a.id AS "attemptId", u.id AS "studentId", u.name AS "studentName", u.avatar_version AS "studentAvatarVersion", c.name AS "className",
             q.text AS "questionText", ans.mark, q.max_marks AS "maxMarks", ans.review_reason AS "reviewReason",
             ans.marked_at AS "markedAt", (count(*) OVER ())::int AS total
        FROM answers ans
@@ -51,6 +53,7 @@ export async function listReviewAnswers(filters: { classId?: number; order: Revi
     params,
   );
   if (found.length > 0) return { rows: found.map(({ total: _total, ...row }) => row), total: found[0].total };
+  if (page === 1) return { rows: [], total: 0 }; // an empty first page: nothing needs review (the usual, good case)
 
   const [{ count }] = await query<{ count: number }>(
     `SELECT count(*)::int AS count FROM answers ans JOIN attempts a ON a.id = ans.attempt_id JOIN users u ON u.id = a.user_id
@@ -67,6 +70,7 @@ export type ReviewAttempt = {
   status: "in_progress" | "queued" | "marking" | "done";
   studentId: number;
   studentName: string;
+  studentAvatarVersion: number | string | null; // picture version number only
   classId: number | null;
   className: string | null;
   subject: string;
@@ -100,6 +104,7 @@ export type ReviewAnswer = {
   originalMarkedBy: "code" | "ai" | null;
   overriddenAt: Date | null;
   overriddenByName: string | null; // which teacher (or the Hakimov) changed the mark
+  overriddenBy: { id: number; role: "student" | "teacher" | "admin"; avatarVersion: number | string | null } | null; // for the avatar
   reviewedAt: Date | null; // "reviewed, AI mark kept"
   reviewedByName: string | null;
   // The OFFICIAL marking scheme: teacher only.
@@ -116,7 +121,7 @@ export type ReviewAnswer = {
 /** The attempt and every answer with its scheme. Null if there is no such attempt. Two queries, asked at the same time. */
 export async function getAttemptForReview(attemptId: number): Promise<{ attempt: ReviewAttempt; answers: ReviewAnswer[] } | null> {
   const attemptsPromise = query<ReviewAttempt>(
-    `SELECT a.id, a.status, u.id AS "studentId", u.name AS "studentName", u.class_id AS "classId", c.name AS "className",
+    `SELECT a.id, a.status, u.id AS "studentId", u.name AS "studentName", u.avatar_version AS "studentAvatarVersion", u.class_id AS "classId", c.name AS "className",
             s.name AS subject, t.name AS topic, a.level, a.total_mark AS "totalMark", a.max_total AS "maxTotal",
             a.started_at AS "startedAt", a.done_at AS "doneAt"
        FROM attempts a
@@ -134,14 +139,15 @@ export async function getAttemptForReview(attemptId: number): Promise<{ attempt:
     maxMarks: number; imageUrl: string | null; answer: string; mark: number | null; awardedPoints: string[] | null;
     feedback: string | null; markedBy: ReviewAnswer["markedBy"]; needsReview: boolean; reviewReason: string | null;
     originalMark: number | null; originalFeedback: string | null; originalMarkedBy: ReviewAnswer["originalMarkedBy"];
-    overriddenAt: Date | null; overriddenByName: string | null; reviewedAt: Date | null; reviewedByName: string | null;
+    overriddenAt: Date | null; overriddenByName: string | null; overriddenById: number | null; overriddenByRole: "student" | "teacher" | "admin" | null; overriddenByAvatar: number | string | null;
+    reviewedAt: Date | null; reviewedByName: string | null;
     points: string[] | null; correctOption: number | null; acceptedAnswers: string[] | null; hasSchemeImage: boolean | null;
   }>(
     `SELECT ans.id AS "answerId", q.id AS "questionId", q.type, q.text, q.options, q.items, q.blank_count AS "blankCount", q.max_marks AS "maxMarks",
             q.image_url AS "imageUrl", ans.answer_text AS answer, ans.mark, ans.awarded_points AS "awardedPoints",
             ans.feedback, ans.marked_by AS "markedBy", ans.needs_review AS "needsReview", ans.review_reason AS "reviewReason",
             ans.original_mark AS "originalMark", ans.original_feedback AS "originalFeedback",
-            ans.original_marked_by AS "originalMarkedBy", ans.overridden_at AS "overriddenAt", ob.name AS "overriddenByName", ans.reviewed_at AS "reviewedAt", rb.name AS "reviewedByName",
+            ans.original_marked_by AS "originalMarkedBy", ans.overridden_at AS "overriddenAt", ob.name AS "overriddenByName", ob.id AS "overriddenById", ob.role AS "overriddenByRole", ob.avatar_version AS "overriddenByAvatar", ans.reviewed_at AS "reviewedAt", rb.name AS "reviewedByName",
             m.points, m.correct_option AS "correctOption", m.accepted_answers AS "acceptedAnswers", m.blanks, m.pairs,
             (m.image IS NOT NULL) AS "hasSchemeImage"
        FROM answers ans
@@ -178,6 +184,7 @@ export async function getAttemptForReview(attemptId: number): Promise<{ attempt:
     originalMarkedBy: r.originalMarkedBy,
     overriddenAt: r.overriddenAt,
     overriddenByName: r.overriddenByName,
+    overriddenBy: r.overriddenById !== null && r.overriddenByRole !== null ? { id: r.overriddenById, role: r.overriddenByRole, avatarVersion: r.overriddenByAvatar } : null,
     reviewedAt: r.reviewedAt,
     reviewedByName: r.reviewedByName,
     scheme: {
@@ -228,6 +235,8 @@ export type SettleResult = { ok: true; attemptId: number } | { ok: false; error:
  *  - if the attempt is already done, its total is added up again (done_at does not move, so the chart
  *    dot stays where it was and only its height changes)
  * The attempt row is locked while we work, so this cannot interleave with the worker finishing it.
+ * When teachers check the tests, a test that is not done yet is refused here: it is marked as a whole on the check page,
+ * which lets in only the teachers of its subject and the Hakimov (lib/admin/checking.ts).
  */
 export async function overrideAnswer(input: { answerId: number; markText: string; feedbackText: string; adminId: number }): Promise<SettleResult> {
   const feedback = input.feedbackText.trim();
@@ -246,6 +255,9 @@ export async function overrideAnswer(input: { answerId: number; markText: string
     const row = found.rows[0];
     if (!row) return { ok: false, error: "That answer was not found." };
     if (row.status === "in_progress") return { ok: false, error: "This test has not been finished yet, so it cannot be marked." };
+    if (row.status !== "done" && teachersMarkEverything()) {
+      return { ok: false, error: "This test is still waiting to be checked. Mark it on the \"Tests to check\" page." };
+    }
 
     const checked = checkMarkText(input.markText, row.max_marks);
     if (!checked.ok) return checked;
@@ -275,13 +287,15 @@ export async function overrideAnswer(input: { answerId: number; markText: string
 
 // The one piece of SQL behind "keep the AI mark", shared by the single button and the bulk action.
 // It only touches an answer that is flagged AND has never been overridden by a teacher.
+// $3 = teachers check the tests: then only answers of DONE tests (a waiting test is settled on the check page).
 const KEEP_AI_MARK_SQL = `UPDATE answers SET needs_review = false, reviewed_by = $2, reviewed_at = now()
       WHERE id = $1 AND needs_review AND overridden_at IS NULL
+        AND (NOT $3::boolean OR EXISTS (SELECT 1 FROM attempts a WHERE a.id = answers.attempt_id AND a.status = 'done'))
       RETURNING attempt_id`;
 
 /** "Mark as reviewed, keep AI mark": the mark stays exactly as the AI gave it, the flag goes away. */
 export async function keepAiMark(answerId: number, adminId: number): Promise<SettleResult> {
-  const done = await query<{ attempt_id: number }>(KEEP_AI_MARK_SQL, [answerId, adminId]);
+  const done = await query<{ attempt_id: number }>(KEEP_AI_MARK_SQL, [answerId, adminId, teachersMarkEverything()]);
   return done[0] ? { ok: true, attemptId: done[0].attempt_id } : { ok: false, error: "That answer is not waiting for review (maybe it was already reviewed)." };
 }
 
@@ -309,7 +323,7 @@ export async function keepAiMarkBulk(answerIds: number[], staffId: number): Prom
   try {
     await withTransaction(async (client) => {
       for (const id of ids) {
-        const done = await client.query(KEEP_AI_MARK_SQL, [id, staffId]);
+        const done = await client.query(KEEP_AI_MARK_SQL, [id, staffId, teachersMarkEverything()]);
         if (done.rowCount !== 1) throw new BulkKeepRefused();
       }
     });

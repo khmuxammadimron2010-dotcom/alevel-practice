@@ -27,6 +27,8 @@ export function contentSecurityPolicy(isProduction: boolean): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
+    // Only the Google Drive preview (book reader) and our own pages (the PDF route) may be shown in a frame; nothing else.
+    "frame-src 'self' https://drive.google.com",
     "frame-ancestors 'none'",
   ].join("; ");
 }

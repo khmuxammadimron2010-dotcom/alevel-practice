@@ -12,7 +12,7 @@ export async function getClassResults(classId: number): Promise<{ id: number; na
     // The class's students, each with their last activity and how many answers wait for review.
     // Two small grouped sub-queries joined once (not one query per student).
     query<ClassStudentRow>(
-      `SELECT u.id, u.name, act.last_activity AS "lastActivity", coalesce(rv.n, 0)::int AS "needsReview"
+      `SELECT u.id, u.name, u.avatar_version AS "avatarVersion", act.last_activity AS "lastActivity", coalesce(rv.n, 0)::int AS "needsReview"
          FROM users u
          LEFT JOIN (SELECT a.user_id, max(greatest(a.started_at, a.finished_at, a.done_at)) AS last_activity
                       FROM attempts a JOIN users x ON x.id = a.user_id

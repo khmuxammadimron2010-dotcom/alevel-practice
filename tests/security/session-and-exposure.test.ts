@@ -193,19 +193,28 @@ describe("14a. what can be reached from the internet: static checks (live HTTP c
   const read = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
   const listed = (file: string) => read(file).split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 
-  it("public/ (the only folder served as plain files) holds just the logo", () => {
-    expect(fs.readdirSync(path.join(ROOT, "public"))).toEqual(["dis-logo.png"]);
+  it("public/ (the only folder served as plain files) holds just the logo (and, once prepared, the school photo)", () => {
+    expect(fs.readdirSync(path.join(ROOT, "public")).filter((f) => f !== "backgrounds")).toEqual(["dis-logo.png"]);
+    // scripts/prepare-backgrounds.mjs may add public/backgrounds/: only the two WebP copies of the school photo
+    const bg = path.join(ROOT, "public", "backgrounds");
+    if (fs.existsSync(bg)) for (const f of fs.readdirSync(bg)) expect(f).toMatch(/^dombit-school(-small)?.webp$/);
   });
 
   it("app/ holds only the expected route handlers (nothing that reads files or lists directories)", () => {
     const routes = Object.keys(import.meta.glob("../../app/**/route.ts")).map((f) => f.replace("../../app/", "")).sort();
-    expect(routes).toEqual(["admin/classes/[id]/export/route.ts", "admin/questions/[id]/scheme-image/route.ts", "admin/questions/import-pack/upload/route.ts", "admin/questions/template/route.ts", "admin/students/[id]/export/route.ts", "api/attempts/[id]/status/route.ts", "api/health/route.ts", "api/question-images/[id]/route.ts", "auth/google/callback/route.ts"]);
+    expect(routes).toEqual(["admin/books/upload/route.ts", "admin/classes/[id]/export/route.ts", "admin/personalize/upload/route.ts", "admin/questions/[id]/scheme-image/route.ts", "admin/questions/import-pack/upload/route.ts", "admin/questions/template/route.ts", "admin/students/[id]/export/route.ts", "api/attempts/[id]/status/route.ts", "api/avatars/role/[which]/route.ts", "api/avatars/user/[id]/route.ts", "api/books/[id]/cover/route.ts", "api/books/[id]/file/route.ts", "api/health/route.ts", "api/question-images/[id]/route.ts", "api/site-images/[id]/route.ts", "auth/google/callback/route.ts", "profile/avatar/route.ts"]);
     for (const r of routes) expect(read(`app/${r}`), r).not.toMatch(/readFile|readdir|createReadStream|fs\./);
     // every route under admin/ must ask "is this the teacher?" before it does anything else (GET and POST alike)
     for (const r of routes.filter((x) => x.startsWith("admin/"))) { // (requireStaff = Hakimov or an APPROVED teacher)
       const src = read(`app/${r}`);
       const handlers = src.match(/export async function (GET|POST|PUT|PATCH|DELETE)\([^)]*\)[^{]*\{\s*\n?\s*((?:const \w+ = )?await require(?:Admin|Staff)\(\))?/g) ?? [];
       expect(handlers.length, r).toBeGreaterThan(0);
+      // The books PDF upload does its same-origin check first (it only reads headers, answers 403 and touches no data) and then
+      // requireStaff(); tests/redteam.test.ts pins that requireStaff() comes before the request body is read.
+      if (r === "admin/books/upload/route.ts") {
+        expect(src.lastIndexOf("await requireStaff()"), r).toBeGreaterThan(src.indexOf("export async function POST"));
+        continue;
+      }
       for (const h of handlers) expect(h, `${r}: ${h.slice(0, 40)}`).toMatch(/require(Admin|Staff)\(\)/);
     }
   });

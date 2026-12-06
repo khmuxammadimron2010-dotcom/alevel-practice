@@ -1,18 +1,19 @@
 // What a student can choose to practise: subjects, then topics with question counts.
 // STUDENT CODE: this file must never read the marking scheme table. Counts only.
+// A RETIRED question (retired_at set) is not offered for new tests, so it is not counted here.
 import { query } from "../db";
 import { STUDENT_UI_TYPES } from "./question-types";
 
 export type SubjectCard = { id: number; name: string; topics: number; questions: number };
 export type TopicRow = { id: number; name: string; asCount: number; a2Count: number };
 
-/** Subjects that have at least one question, A-Z. One query. */
+/** Subjects that have at least one question in use, A-Z. One query. */
 export async function listSubjectCards(): Promise<SubjectCard[]> {
   return query<SubjectCard>(
     `SELECT s.id, s.name, count(DISTINCT t.id)::int AS topics, count(q.id)::int AS questions
        FROM subjects s
        JOIN topics t ON t.subject_id = s.id
-       JOIN questions q ON q.topic_id = t.id AND q.type = ANY($1::text[])
+       JOIN questions q ON q.topic_id = t.id AND q.type = ANY($1::text[]) AND q.retired_at IS NULL
       GROUP BY s.id
       ORDER BY lower(s.name)`,
     [STUDENT_UI_TYPES],
@@ -20,7 +21,7 @@ export async function listSubjectCards(): Promise<SubjectCard[]> {
 }
 
 /**
- * One subject with its topics (only topics that have questions) and AS / A2 counts. Null if it does not exist.
+ * One subject with its topics (only topics that have questions in use) and AS / A2 counts. Null if it does not exist.
  * ONE query (a round trip to the database is the slow part of a page, not the SQL): the subject row comes back
  * once per topic, or once with no topic id when the subject has no questions yet.
  */
@@ -35,7 +36,7 @@ export async function getSubjectWithTopics(
          SELECT t.id, t.name, t.subject_id,
                 (count(*) FILTER (WHERE q.level = 'AS'))::int AS "asCount",
                 (count(*) FILTER (WHERE q.level = 'A2'))::int AS "a2Count"
-           FROM topics t JOIN questions q ON q.topic_id = t.id AND q.type = ANY($2::text[])
+           FROM topics t JOIN questions q ON q.topic_id = t.id AND q.type = ANY($2::text[]) AND q.retired_at IS NULL
           WHERE t.subject_id = $1
           GROUP BY t.id
        ) x ON x.subject_id = s.id

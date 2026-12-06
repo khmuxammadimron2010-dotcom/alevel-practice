@@ -5,7 +5,7 @@
 import { redirect } from "next/navigation";
 import { getActiveUser, requireStudent } from "@/lib/auth";
 import { LIMITS, consumeRateLimit } from "@/lib/rate-limit";
-import { saveAnswer, startOrResumeAttempt, type Level } from "@/lib/student/attempts";
+import { restartAttemptWithNewQuestions, saveAnswer, startOrResumeAttempt, type Level } from "@/lib/student/attempts";
 import { finishAttempt } from "@/lib/marking/finish";
 
 /** Start a test (or resume the unfinished one). Used as a plain form action: works without JavaScript. */
@@ -22,6 +22,23 @@ export async function startTestAction(formData: FormData): Promise<void> {
   const result = await startOrResumeAttempt(user.id, topicId, level);
   if (!result.ok) redirect(`${back}?notice=${result.reason ?? "empty"}`);
   redirect(`/test/${result.attemptId}${result.resumed ? "?resumed=1" : ""}`);
+}
+
+/**
+ * "Start again with the new questions": throws away the student's OWN unfinished test when some of its questions were
+ * replaced (retired) since it started, and starts a fresh one of the same topic + level. Plain form action (no JavaScript
+ * needed). The student id comes from the session; the attempt id from the form is only ever looked up for this student.
+ */
+export async function restartTestAction(formData: FormData): Promise<void> {
+  const user = await requireStudent();
+  const attemptId = Number(formData.get("attempt_id"));
+  if (!Number.isInteger(attemptId) || attemptId < 1 || attemptId > 2_147_483_647) redirect("/dashboard");
+  if (!(await consumeRateLimit(`restart:user:${user.id}`, LIMITS.finishPerMinute, 60))) redirect(`/test/${attemptId}?restart=busy`);
+  const result = await restartAttemptWithNewQuestions(user.id, attemptId);
+  if (result.ok) redirect(`/test/${result.attemptId}?restarted=1`);
+  if (result.reason === "not_found") redirect("/dashboard");
+  if (result.reason === "nothing_replaced") redirect(`/test/${attemptId}`);
+  redirect(result.subjectId ? `/subjects/${result.subjectId}?notice=${result.reason}` : "/dashboard");
 }
 
 export type SaveActionResult =
@@ -53,7 +70,7 @@ export async function saveAnswerAction(
 
 export type FinishActionResult = { ok: true; path: string } | { ok: false; error: string };
 
-/** Finish a test: marks MCQ and short answers instantly, then queues or completes it. */
+/** Finish a test: hand it in for the teacher to check (with MARKING_MODE=auto: mark what code can, then queue or complete). */
 export async function finishAttemptAction(attemptId: number): Promise<FinishActionResult> {
   const user = await requireStudent();
   if (!Number.isInteger(attemptId)) return { ok: false, error: "Unknown test." };

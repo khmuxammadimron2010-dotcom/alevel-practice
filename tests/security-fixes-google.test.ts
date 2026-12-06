@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const jar = vi.hoisted(() => ({ cookies: new Map<string, string>(), headers: {} as Record<string, string> }));
+vi.mock("@/components/Avatar", async () => (await import("./helpers/sync-avatar")).syncAvatarModule());
 vi.mock("@/lib/db", async () => (await import("./helpers/pglite")).createMemoryDbModule());
 vi.mock("@/lib/google/keys", async () => {
   const { localKeys } = await import("./helpers/fake-google");

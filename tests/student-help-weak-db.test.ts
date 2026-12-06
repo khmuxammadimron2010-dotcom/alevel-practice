@@ -10,6 +10,8 @@ const jar = vi.hoisted(() => {
   return { cookie: "" };
 });
 vi.mock("@/lib/db", async () => await (await import("./helpers/pglite")).createMemoryDbModule());
+// The real <Avatar/> is async; renderToStaticMarkup cannot wait for it (see the helper).
+vi.mock("@/components/Avatar", async () => (await import("./helpers/sync-avatar")).syncAvatarModule());
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (name === "session" && jar.cookie ? { name, value: jar.cookie } : undefined),
@@ -129,9 +131,13 @@ describe("Topics to practise: a student only sees their own data", () => {
   });
 
   it("the weak-topic query and helper read only the student's own attempts and never the scheme", () => {
-    const src = fs.readFileSync(path.resolve(__dirname, "../lib/student/weak-topics.ts"), "utf8");
+    // The weak-topic list is made from the same query as the progress chart, which lives in progress.ts.
+    const src = fs.readFileSync(path.resolve(__dirname, "../lib/student/progress.ts"), "utf8");
     expect(src).toMatch(/a\.user_id = \$1/);
-    expect(src).not.toMatch(/mark_schemes|correct_option|accepted_answers|review_reason|original_|overridden_|reviewed_/);
+    for (const file of ["progress.ts", "weak-topics.ts"]) {
+      const text = fs.readFileSync(path.resolve(__dirname, "../lib/student", file), "utf8");
+      expect(text, file).not.toMatch(/mark_schemes|correct_option|accepted_answers|review_reason|original_|overridden_|reviewed_/);
+    }
   });
 });
 

@@ -110,7 +110,7 @@ describe("student list", () => {
     const { rows: found } = await listStudents({ page: 1 });
     for (const row of found) {
       // (phase 5 added the finished-test count and the average: still nothing secret.)
-      expect(Object.keys(row).sort()).toEqual(["averagePercent", "classId", "className", "createdAt", "email", "id", "name", "testsFinished"]);
+      expect(Object.keys(row).sort()).toEqual(["avatarVersion", "averagePercent", "classId", "className", "createdAt", "email", "id", "name", "testsFinished"]);
     }
     expect(JSON.stringify(found)).not.toContain("secret-hash");
     // The query code never even names the column, and never uses SELECT u.*.

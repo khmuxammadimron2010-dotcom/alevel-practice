@@ -1,3 +1,5 @@
+import { teachersMarkEverything } from "@/lib/teacher-checking";
+
 // Decoration for the public pages (log in, register, waiting for approval, change password).
 // Styling only: small inline SVG pictures. They hold no colours of their own: every shape has a CSS class
 // (pub-ill-*, pub-icon-*) or uses currentColor, and the colours come from the theme variables in app/globals.css,
@@ -53,13 +55,23 @@ function Icon({ children }: { children: React.ReactNode }) {
   );
 }
 
-const POINTS = [
+type Point = { icon: "bolt" | "spark" | "chart"; title: string; text: string };
+
+const PROGRESS_POINT: Point = { icon: "chart", title: "See your progress", text: "A chart of every test shows where you are improving." };
+
+// The first two benefits say who marks, so they depend on how the site is set up.
+const TEACHER_POINTS: Point[] = [
+  { icon: "bolt", title: "Checked by your teachers", text: "Hand in a test and a teacher reads and marks every answer." },
+  { icon: "spark", title: "Feedback after the test", text: "You see your score and comments once the whole test has been checked." },
+  PROGRESS_POINT,
+];
+const AUTO_POINTS: Point[] = [
   { icon: "bolt", title: "Instant marks", text: "Multiple-choice and short answers are marked the moment you finish." },
   { icon: "spark", title: "AI feedback after the test", text: "Long answers are marked against the mark scheme, with short feedback." },
-  { icon: "chart", title: "See your progress", text: "A chart of every test shows where you are improving." },
-] as const;
+  PROGRESS_POINT,
+];
 
-function PointIcon({ name }: { name: (typeof POINTS)[number]["icon"] }) {
+function PointIcon({ name }: { name: Point["icon"] }) {
   if (name === "bolt") {
     return (
       <Icon>
@@ -93,7 +105,7 @@ export function PublicHero({ eyebrow, title, text }: { eyebrow: string; title: s
       <p className="pub-hero-text">{text}</p>
       <StudyIllustration />
       <ul className="pub-points">
-        {POINTS.map((p) => (
+        {(teachersMarkEverything() ? TEACHER_POINTS : AUTO_POINTS).map((p) => (
           <li key={p.icon}>
             <span className="pub-point-icon">
               <PointIcon name={p.icon} />

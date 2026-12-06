@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { query } from "@/lib/db";
 import { endSession, getClientIp, homePathFor, startSession, type TeacherStatus } from "@/lib/auth";
 import { checkPasswordStrength, hashPassword, verifyPassword } from "@/lib/password";
-import { BUSY_MESSAGE, LIMITS, clearFailures, recordFailure, secondsBlocked, withPasswordCheckSlot } from "@/lib/rate-limit";
+import { BUSY_MESSAGE, LIMITS, clearFailures, readCounters, recordFailure, waitFor, withPasswordCheckSlot } from "@/lib/rate-limit";
 import { checkCreationLimits, checkStudentAccessCode, classExists, cleanTeacherNote, createAccount, parseAccountType, waitMessage } from "@/lib/registration";
 
 // What the forms get back. `values` lets us refill the fields after an error
@@ -30,15 +30,11 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   const emailKey = `login:email:${email}`;
   const ipEmailKey = `login:ip-email:${ip}:${email}`;
   const ipKey = `login:ip:${ip}`;
-  // The three rate-limit lookups and the account lookup do not depend on each other, so they run at the same time
-  // (one wait for the database instead of three). The answers are used in the same order as before: a per-(IP, email)
-  // block is reported before any password work is done.
-  const [ipEmailWait, emailWait, ipWait, emailHardWait, ipHardWait, rows] = await Promise.all([
-    secondsBlocked(ipEmailKey, LIMITS.loginPerEmail),
-    secondsBlocked(emailKey, LIMITS.loginPerEmail),
-    secondsBlocked(ipKey, LIMITS.loginPerIp),
-    secondsBlocked(emailKey, LIMITS.loginHardPerEmail), // HARD ceilings: same counters, much higher numbers (see LIMITS)
-    secondsBlocked(ipKey, LIMITS.loginHardPerIp),
+  // The rate-limit counters (all three in one query) and the account lookup do not depend on each other, so they run
+  // at the same time: two queries, one wait for the database. A per-(IP, email) block is reported before any password
+  // work is done.
+  const [counters, rows] = await Promise.all([
+    readCounters([ipEmailKey, emailKey, ipKey]),
     query<{
       id: number;
       password_hash: string | null; // null = an account that signs in with Google only
@@ -48,6 +44,12 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
       must_change_password: boolean;
     }>("SELECT id, password_hash, role, teacher_status, session_version, must_change_password FROM users WHERE email = $1", [email]),
   ]);
+  const ipEmailWait = waitFor(counters.get(ipEmailKey), LIMITS.loginPerEmail);
+  const emailWait = waitFor(counters.get(emailKey), LIMITS.loginPerEmail);
+  const ipWait = waitFor(counters.get(ipKey), LIMITS.loginPerIp);
+  // HARD ceilings: the same counters, much higher numbers (see LIMITS).
+  const emailHardWait = waitFor(counters.get(emailKey), LIMITS.loginHardPerEmail);
+  const ipHardWait = waitFor(counters.get(ipKey), LIMITS.loginHardPerIp);
   // Past a hard ceiling even the correct password is refused, with the SAME generic answer, and the slow password hash is
   // NOT run (a flood of made-up emails from one address must not burn the CPU). The counters expire by themselves.
   if (emailHardWait > 0 || ipHardWait > 0) return { error: "Wrong email or password.", values };
@@ -68,7 +70,9 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
     return { error: "Wrong email or password.", values };
   }
 
-  await Promise.all([clearFailures(emailKey), clearFailures(ipEmailKey)]);
+  // Forget this person's failures. Most logins have none, so then nothing is sent to the database at all.
+  // (A wrong guess that arrives while this password is being checked stays counted.)
+  await Promise.all([emailKey, ipEmailKey].filter((key) => counters.has(key)).map((key) => clearFailures(key)));
   await startSession(user.id, user.session_version);
   // After a teacher reset this goes straight to "Choose a new password"; a teacher who is not approved goes to "Waiting for approval".
   redirect(homePathFor({ role: user.role, mustChangePassword: user.must_change_password, teacherStatus: user.teacher_status }));

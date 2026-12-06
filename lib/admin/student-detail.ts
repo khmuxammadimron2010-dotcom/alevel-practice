@@ -5,6 +5,7 @@ import { query } from "../db";
 export type StudentInfo = {
   id: number;
   name: string;
+  avatarVersion: number | string | null; // picture version number only
   email: string;
   classId: number | null;
   className: string | null;
@@ -14,7 +15,7 @@ export type StudentInfo = {
 /** A STUDENT by id (a teacher's or the admin's own account is never returned here); null if there is no such student. */
 export async function getStudentInfo(id: number): Promise<StudentInfo | null> {
   const rows = await query<StudentInfo>(
-    `SELECT u.id, u.name, u.email, u.class_id AS "classId", c.name AS "className", u.created_at AS "createdAt"
+    `SELECT u.id, u.name, u.avatar_version AS "avatarVersion", u.email, u.class_id AS "classId", c.name AS "className", u.created_at AS "createdAt"
        FROM users u LEFT JOIN classes c ON c.id = u.class_id
       WHERE u.id = $1 AND u.role = 'student'`,
     [id],
@@ -60,6 +61,7 @@ export async function listStudentAttempts(studentId: number, page: number): Prom
     [studentId],
   );
   if (found.length > 0) return { rows: found.map(({ total: _total, ...row }) => row), total: found[0].total };
+  if (pageNo === 1) return { rows: [], total: 0 }; // an empty first page: there are no attempts to count
 
   const [{ count }] = await query<{ count: number }>("SELECT count(*)::int AS count FROM attempts WHERE user_id = $1", [studentId]);
   return { rows: [], total: count };

@@ -1,16 +1,19 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
-import { PAGE_SIZE, listQuestions, listTopics } from "@/lib/admin/questions";
+import { PAGE_SIZE, listQuestions, listSubjectsAndTopics } from "@/lib/admin/questions";
 import { QUESTION_TYPES } from "@/lib/admin/question-validation";
 import { listAssignableTeachers, listOwnerOptions } from "@/lib/admin/question-owners";
-import { listSubjects } from "@/lib/admin/subjects";
+import { countRetired } from "@/lib/admin/question-retire";
 import { Pager } from "../Pager";
 import { AssignBox } from "./AssignBox";
+import { RetireBox } from "./RetireBox";
+import { RetireRowButton } from "./RetireRowButton";
 
-type SearchParams = { subject?: string; topic?: string; level?: string; type?: string; q?: string; owner?: string; page?: string };
+type SearchParams = { subject?: string; topic?: string; level?: string; type?: string; q?: string; owner?: string; retired?: string; page?: string };
 
 // Staff: list of all questions, with filters and an Owner column. Upload / add / edit start from here. A teacher can edit only the
 // questions they own; the Hakimov can edit all of them and also gets the "Assign questions" box (the action checks again).
+// Everyone sees which questions are retired; only the Hakimov gets Retire / Restore and the "replace picture questions" box.
 export default async function QuestionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const staff = await requireStaff();
   const isAdmin = staff.role === "admin";
@@ -22,17 +25,19 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
   const type = QUESTION_TYPES.find((t) => t === params.type);
   const search = (params.q ?? "").trim().slice(0, 100) || undefined;
   const ownerId = params.owner === "none" ? "none" : Number(params.owner) > 0 ? Number(params.owner) : undefined;
+  const retired = params.retired === "active" || params.retired === "retired" ? params.retired : undefined;
   const page = Math.max(1, Number(params.page) || 1);
 
-  const [{ rows, total }, subjects, topics, owners, teachers] = await Promise.all([
-    listQuestions({ subjectId, topicId, level, type, search, ownerId, page }),
-    listSubjects(),
-    listTopics(),
+  const [{ rows, total }, { subjects, topics }, owners, teachers] = await Promise.all([
+    listQuestions({ subjectId, topicId, level, type, search, ownerId, retired, page }),
+    listSubjectsAndTopics(),
     listOwnerOptions(),
     isAdmin ? listAssignableTeachers() : Promise.resolve([]),
   ]);
+  // How many are retired in each subject, for the Hakimov's box (the school has only a few subjects).
+  const retireSubjects = isAdmin ? await Promise.all(subjects.map(async (s) => ({ ...s, retired: await countRetired(s.id) }))) : [];
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const filtered = Boolean(subjectId || topicId || level || type || search || ownerId);
+  const filtered = Boolean(subjectId || topicId || level || type || search || ownerId || retired);
   // A short description of the current filters, for the assign box ("Physics / Motion, AS").
   const filterText = [
     subjects.find((s) => s.id === subjectId)?.name,
@@ -41,6 +46,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
     type,
     search ? `"${search}"` : undefined,
     ownerId === "none" ? "no owner" : owners.find((o) => o.id === ownerId)?.name,
+    retired === "active" ? "in use" : retired,
   ].filter(Boolean).join(", ");
 
   // Previous / next links keep the current filters.
@@ -52,6 +58,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
     if (type) qs.set("type", type);
     if (search) qs.set("q", search);
     if (ownerId) qs.set("owner", String(ownerId));
+    if (retired) qs.set("retired", retired);
     qs.set("page", String(p));
     return `/admin/questions?${qs.toString()}`;
   };
@@ -106,6 +113,11 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
               <option key={o.id} value={o.id}>{o.name}{o.id === staff.id ? " (you)" : ""}</option>
             ))}
           </select>
+          <select name="retired" defaultValue={retired ?? ""} aria-label="Retired or in use">
+            <option value="">All (in use and retired)</option>
+            <option value="active">In use</option>
+            <option value="retired">Retired</option>
+          </select>
           <input type="text" name="q" defaultValue={search ?? ""} placeholder="Search question text" maxLength={100} />
           <button type="submit" className="btn btn-small">Filter</button>
         </form>
@@ -115,10 +127,16 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
         <div className="card section">
           <AssignBox
             teachers={teachers}
-            filters={{ subject: subjectId ? String(subjectId) : "", topic: topicId ? String(topicId) : "", level: level ?? "", type: type ?? "", q: search ?? "", owner: ownerId ? String(ownerId) : "" }}
+            filters={{ subject: subjectId ? String(subjectId) : "", topic: topicId ? String(topicId) : "", level: level ?? "", type: type ?? "", q: search ?? "", owner: ownerId ? String(ownerId) : "", retired: retired ?? "" }}
             filterText={filterText}
             filteredTotal={total}
           />
+        </div>
+      )}
+
+      {isAdmin && (
+        <div className="card section">
+          <RetireBox subjects={retireSubjects} />
         </div>
       )}
 
@@ -140,10 +158,16 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
                   <td>{r.level}</td>
                   <td>{r.type}</td>
                   <td>{r.maxMarks}</td>
-                  <td>{r.text.length > 140 ? `${r.text.slice(0, 140)}…` : r.text}</td>
+                  <td>
+                    {r.retiredAt && <span className="badge badge-retired">Retired</span>}
+                    {r.text.length > 140 ? `${r.text.slice(0, 140)}…` : r.text}
+                  </td>
                   <td>{r.ownerName ? `${r.ownerName}${r.ownerId === staff.id ? " (you)" : ""}` : <span className="muted">No owner</span>}</td>
                   {/* The Hakimov edits everything; a teacher only the questions they own. */}
-                  <td>{isAdmin || r.ownerId === staff.id ? <Link href={`/admin/questions/${r.id}/edit`}>Edit</Link> : <span className="muted">View only</span>}</td>
+                  <td>
+                    {isAdmin || r.ownerId === staff.id ? <Link href={`/admin/questions/${r.id}/edit`}>Edit</Link> : <span className="muted">View only</span>}
+                    {isAdmin && <RetireRowButton id={r.id} retired={Boolean(r.retiredAt)} />}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -72,6 +72,7 @@ other file and never paste `.env` into a chat.
 | `MARKING_ESCALATION_MODEL` | optional | A stronger model for a second look (see "Cheaper two-step AI marking" below). Unset = every answer is marked once by `MARKING_MODEL` |
 | `AI_DAILY_TOKEN_CAP` | optional | Stop calling the AI after this many tokens (input + output) per UTC day; marking resumes the next day. **Unset or empty = a safe default of 2,000,000 tokens per day** (one warning is logged at start-up). `0`, `none` or `unlimited` = explicitly no limit. A bad value (negative, text) falls back to the default with a warning |
 | `RUN_WORKER` | optional | `0` turns the marking worker off (the load test uses this) |
+| `MARKING_MODE` | optional | default `teacher`: teachers check every test, no AI. `auto` = code + AI marking |
 | `DB_POOL_MAX` | optional | Database connections per server (default 10) |
 | `DATABASE_SSL` | optional | `1` if your address needs SSL (Railway's *public* address does; the private one does not) |
 | `COOKIE_SECURE` | optional | `0` only for `npm start` over plain http on your Mac |
@@ -441,6 +442,114 @@ daily AI token cap and red at 100%.
 - Never run the load test, `seed.mjs` or `cleanup.mjs` against the live database (they refuse Neon, but be careful with any other address).
 - Never upload `Topical 2021-2025/` or any past paper. The site must stay private behind the class access code.
 
+## Personalize your website
+
+The Hakimov (only) can change how the site looks: **Dashboard → Personalize your website** (`/admin/personalize`).
+
+1. Pick a **background** (plain, the school photo, a gradient, or **your own photo**: JPEG, PNG or WebP, up to 3 MB; for a logo use a PNG). A live preview shows the result.
+2. Move the **veil** (how much white / dark covers the photo) and **blur**. The site refuses a veil that is too thin: text must stay readable (the photo minimum is 88 %), so a bright photo can never make the writing hard to read. If you ask for less, the server raises it and tells you.
+3. Choose the accent colour, school name, welcome line (login page), default theme, motion, corners and shadows, then press **Save**. Everyone sees the change on their next page load (the server keeps the look in memory for up to a minute).
+4. **Reset to default** brings back the original look and logo. The page lists who changed what and when.
+
+Uploaded pictures are re-encoded by the server (metadata such as GPS location is removed), so the file you uploaded is never stored or served as it was.
+
+**Adding the school photo.** The default background is a photo of the school, but the file is not in the repository. Put it at `design/backgrounds/dombit-school.jpg` and run:
+
+```bash
+node scripts/prepare-backgrounds.mjs     # writes public/backgrounds/dombit-school.webp and dombit-school-small.webp
+```
+
+Then restart the site (the server checks once at start whether the two files exist). Until then the "School photo" background simply shows the plain background. Upload `public/backgrounds/` with the rest of the site on deploy.
+
+**Note about `sharp`.** The picture re-encoding uses the `sharp` package (a native library; `npm install` downloads the right build for your computer, and on Railway during the build). If `npm install` ever fails on `sharp`, run `npm install` again with internet access; the site itself does not need it unless the Hakimov uploads a picture.
+
+**Backups.** The `all` backup (`node scripts/db-export.mjs all`) includes the three personalize tables (`site_settings`, `site_images`, `site_settings_audit`). The `content` copy to a new database does NOT include them (they point at users of the old database): set the look again on the new site.
+
+## Student and teacher logos
+
+Students and teachers each have a small round picture. Only the Main Admin (Hakimov) controls it, on **Dashboard → Personalize your website** (`/admin/personalize`):
+
+1. **Role logos.** Pick a built-in icon for students and one for teachers, or upload your own (JPEG, PNG or WebP, up to 1 MB; the site turns it into a 256x256 picture). Everybody in that role sees it.
+2. **Let people add their own picture.** Off by default. Tick the master switch, then "Students" and/or "Teachers" (each role is separate). Press **Save**. People then find **My profile** in the menu and can add, replace or remove their picture (up to 1 MB, 10 uploads per hour each).
+3. **Who sees a personal picture:** the person, every teacher and the Main Admin. **Other students never see it** (they see the standard student logo), and nobody who is not logged in sees any of it. The picture files are only handed out to logged-in people who are allowed to see them. The `/privacy` page explains this to students in plain words.
+4. **Removing a picture:** open the student in **Students** and press "Remove picture". A teacher's picture can be hidden by switching "Teachers" off (they can also remove it themselves on My profile).
+
+**What happens when you turn it off.** Pictures disappear from every page at once and everybody shows the standard logo or icon. The pictures are **not deleted**: they stay stored and come back if you switch it on again. **Reset to default** also switches both off and brings the built-in icons back (the stored pictures are still kept). The page's change history shows who added or removed a picture, who changed the switches and who uploaded a role logo, and when; it never holds the pictures themselves.
+
+**Privacy note.** Uploaded pictures are re-encoded by the server and all hidden information (camera, GPS location) is removed. Because pictures are personal data of young people, keep the switch off unless the school agrees and parents have been told.
+
+**Backups.** The `all` backup includes the personal pictures (`user_avatars`); the `content` copy to a new database does not.
+
+## Replace the picture questions with text versions
+
+The past-paper questions that were imported as pictures can be replaced by typed (text) versions, which students can answer more easily and the AI marks more reliably. A **retired** question is left out of new tests. **Nothing is deleted**: old tests and results stay, and you can restore a question at any time. Only the Hakimov can retire or restore.
+
+**Do all of this in one sitting.** Between uploading the text questions (step 2) and retiring the pictures (step 3), students starting a test would see BOTH versions of a question.
+
+1. **Restart the server** once, so the new migration (`018_question_retired.sql`) runs. Locally: stop `npm run dev` and start it again. On Railway: deploy the new version as usual (README "Updating the live site"). Nothing else changes by itself.
+2. **Upload the text questions.** Sign in as the Hakimov, open **Admin** -> **Questions** -> **Upload CSV**, choose the subject **Computer Science**, choose the file `Topical 2021-2025/converted/replace-fully-converted.csv` and upload it. **Check the answers first:** the conversion was made by an AI, so open the notes next to the file (`pilot-1.1-notes.md`, `sub-1-notes.md` ... `sub-9-notes.md`, last column "teacher must check") and the CSV itself. Fix anything wrong in the CSV (or later on the question's Edit page). The upload is all-or-nothing and shows row numbers for any error. Questions in `keep-as-picture.txt` have no text version and stay as pictures.
+3. **Retire the pictures they replace.** Still on **Admin** -> **Questions**, open the box **Replace picture questions with text versions**, choose **Computer Science** and press **Check**. It says how many picture questions are fully covered by the new text questions (these will be retired), how many are only partly covered and how many have no text version (both kinds stay as they are). If it says nothing can be retired, the text questions are missing: go back to step 2. When the numbers look right, press **Yes, retire N picture questions**.
+4. **Look at the result.** The question list shows a **Retired** badge on the retired ones; the filter **In use / Retired** narrows the list. Start a test as a student to see that only one version of each question is offered.
+
+**To undo it.** One question: press **Restore** on its row. All of a subject: in the same box press **Restore all** next to the subject and confirm. Restored questions are in use again straight away.
+
+## Books
+
+A shelf of PDFs for students. **The Hakimov and approved teachers add books** (menu: **Books** -> **Add a book**, or `/admin/books`); students open **Books** in the menu and read them on the page. A book is either an **uploaded PDF** (kept in file storage, see below) or a **Google Drive link**.
+
+- **Who sees a book:** all students, or only the classes you tick, or teachers only. A **Hidden** book is shown to nobody (except the teacher who added it and the Hakimov). A student can never open a book they may not see, even by changing the number in the address.
+- **Who may change a book:** the Hakimov any book; a teacher only the books they added.
+- **Allow download:** off by default (students can read but there is no Download button). Reading is limited to 60 books opened per student per hour; staff may upload 10 PDFs per hour. Up to **200 MB** per PDF.
+- Only add books the school has the right to share (the form reminds you).
+
+### Option 1 (works at once): Google Drive books
+
+No setup on the site is needed.
+
+1. Upload your PDFs to a Google Drive folder.
+2. Share them: **Share -> General access -> Anyone with the link: Viewer** (or restrict to the school's Google domain).
+3. Open each file in Drive, **Share -> Copy link**.
+4. On the site: **Books -> Add a book**, choose **Google Drive link**, paste the link, fill in title, subject and level, choose who can see it, **Save**. The form has no "add another" button: after saving, press **Add a book** again for the next one.
+
+Limits to know (verify with your own files):
+- Very large Drive files may show "can't preview" to students. Try one before adding twenty.
+- If the file is restricted to the school's Google domain, students must be **logged into a Google account of that domain** in their browser, or the preview asks them to sign in.
+- **Drive's own "Download" control inside its preview is controlled by the owner's Drive sharing settings, not by our "Allow download" checkbox.** For a Drive book that checkbox only decides whether our **Open in Google Drive** link is shown. If you do not want students to download, also turn off downloading for viewers in Drive (Share -> the gear icon -> "Viewers and commenters can see the option to download, print, and copy").
+
+### Option 2: upload PDFs to your own storage (Cloudflare R2)
+
+Uploaded PDFs are kept in a private **S3-compatible bucket**. The steps below use **Cloudflare R2** (verify the menu names on the day; Cloudflare changes its screens, and check Cloudflare's current pricing page: R2 has had a free tier for storage and no charge for data leaving it, but I have not verified today's numbers).
+
+1. Create a free account at cloudflare.com and log in. (R2 may ask for a payment card even for the free tier.)
+2. In the left menu open **R2 Object Storage** (older name: **R2**) -> **Create bucket**.
+   - **Bucket name:** for example `school-books`. **Location:** pick one near your server (or leave Automatic).
+   - Keep it **private**: do NOT turn on "Public access" / the `r2.dev` public URL and do NOT add a custom domain. The site reads the files itself and only shows them to students who may see the book.
+3. Note your **S3 API endpoint**: on the bucket's page (or R2 overview) it looks like `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`. Copy it exactly (without the bucket name at the end).
+4. R2 overview -> **Manage API tokens** (or **Manage R2 API Tokens**) -> **Create API token**.
+   - Permission: **Object Read & Write**.
+   - Scope: **limit to your one bucket** (not "all buckets").
+   - Create it, then copy the **Access Key ID** and the **Secret Access Key**. **The secret is shown only once**: put it somewhere safe right away (a password manager). Do not paste it into chats or into any file inside the project except `.env`.
+5. Give the site the five values:
+
+| Variable | Value |
+| --- | --- |
+| `STORAGE_ENDPOINT` | the S3 API endpoint from step 3 |
+| `STORAGE_BUCKET` | the bucket name, e.g. `school-books` |
+| `STORAGE_ACCESS_KEY_ID` | the Access Key ID |
+| `STORAGE_SECRET_ACCESS_KEY` | the Secret Access Key |
+| `STORAGE_REGION` | `auto` |
+
+   - **On Railway:** Railway project -> your site service -> **Variables** -> add the five (or on your Mac, in the upload folder, with the same style as part B: `npx @railway/cli variable set STORAGE_ENDPOINT=... ` and so on; type the secret with the same `read -s` trick as the other secrets so it is not saved in your shell history). Railway redeploys; if it does not, redeploy once.
+   - **On your Mac for testing:** put the same five lines in `.env` (never commit it; `.env` is git-ignored).
+6. **Check it works:** log in as the Hakimov -> **Books -> Add a book**. The **Upload a PDF** option now appears (without storage it says "File upload is not set up yet. Google Drive links work now."). Upload a small PDF, save, then log in as a student (or use a second browser) and open it.
+
+Good to know:
+- **No CORS setup is needed.** The browser uploads to our own server, and our server talks to R2.
+- **The bucket is not part of the database backups.** `node scripts/db-export.mjs all` saves the list of books (titles, who can see them, covers, history) but NOT the PDF files. R2 does not keep an automatic second copy. Keep your original PDFs (on your computer or in Drive); if the bucket is ever lost you can upload them again.
+- **Big uploads:** the limit is 200 MB, but a slow connection or a hosting time limit on a single request (Railway has request time limits; verify the current ones) can make a big upload time out. If that happens, compress the PDF, or add it as a **Drive link** instead.
+- If somebody uploads a file and never presses Save, the file stays in the bucket unused (private and harmless). You can delete such files by hand in the Cloudflare dashboard if space ever matters.
+- **Local development:** the optional variable `STORAGE_DRIVER` (`local` or `s3`) forces one kind of storage. With `STORAGE_DRIVER=local` in `.env` (or just `npm run dev`, where it is the default) files are kept in the git-ignored folder `storage-local/` on your Mac, so you can try the upload without Cloudflare. In production `local` is not meant for real use (one server only, lost when the server is rebuilt).
+
 ## C. Pages feel slow? Check the database location first
 
 **Judge speed only on the production build.** `npm run dev` compiles each page when you first open it and ships unminified React, so it is many times slower than the real site. Measure with `npm run build && COOKIE_SECURE=0 npm start` (the `COOKIE_SECURE=0` is only for plain http on your own computer). A Neon database in another region than the host, or a free-tier Neon database that has gone to sleep, adds roughly 100-1000 ms to a page whatever the code does.
@@ -450,3 +559,15 @@ With a remote database (Neon) the slow part of a page is the network, not the SQ
 - **Region.** The Neon project and the Railway service must be in the same region (or the nearest ones, e.g. both in the same part of Europe). A database on another continent adds 100-300 ms to every wait. Neon: project Settings, region (it cannot be changed later; a new project in the right region plus the content copy scripts in `scripts/` moves it). Railway: service Settings, region.
 - **Pooled connection string.** In Neon's "Connect" box choose the connection string with `-pooler` in the host name and use that as the database address on Railway. It reuses connections on Neon's side, so a new server connection is cheaper.
 - **Autosuspend.** On Neon's free plan the database goes to sleep after about 5 quiet minutes and the first request afterwards takes a second or more to wake it. During school hours this rarely matters; if it does, raise or disable the autosuspend delay in the Neon compute settings (a paid setting).
+
+## Teachers check the tests
+
+AI marking is off. Every finished test waits for a teacher, and the student sees no score until it is checked.
+
+1. Restart the server once (this applies the database change).
+2. As the Hakimov, open **Teachers**, tick the subjects each approved teacher checks (for example Bobur: Computer Science) and press **Save subjects**.
+3. The teacher opens **Tests to check**, opens a test, gives every answer a mark and presses **Finish checking and send to student**. "Save for later" keeps the marks without showing them to the student.
+
+A subject with no teacher goes to the Hakimov's list. Only finished tests appear, not tests a student is still writing.
+
+Do not set `MARKING_MODE=auto` while tests are still waiting to be checked.

@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
+import { Avatar } from "@/components/Avatar";
+import { avatarPropsFor, pictureVersionFor } from "@/lib/avatars-view";
+import { RemovePictureForm } from "@/components/RemovePictureForm";
+import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { listClassesWithCounts } from "@/lib/admin/classes";
 import { STUDENT_ATTEMPTS_PAGE_SIZE, getStudentInfo, listStudentAttempts } from "@/lib/admin/student-detail";
 import { getMyProgress } from "@/lib/student/progress";
@@ -19,14 +23,16 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   if (!Number.isInteger(id) || id < 1) notFound();
   const page = Math.max(1, Number((await searchParams).page) || 1);
 
-  // The student first: an id that is not a student is "not found", and nothing else is looked up for it.
-  const student = await getStudentInfo(id);
-  if (!student) notFound();
-  const [classes, progress, attempts] = await Promise.all([
+  // Everything is asked at once (one wait for the database). An id that is not a student is "not found" and nothing
+  // that was read for it is shown.
+  const [student, classes, progress, attempts, settings] = await Promise.all([
+    getStudentInfo(id),
     listClassesWithCounts(),
     getMyProgress(id),
     listStudentAttempts(id, page),
+    getEffectiveSiteSettings(), // cached in memory: no query
   ]);
+  if (!student) notFound();
   const pages = Math.max(1, Math.ceil(attempts.total / STUDENT_ATTEMPTS_PAGE_SIZE));
 
   return (
@@ -35,8 +41,18 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         <Link href="/admin/students">← Students</Link>
         {student.classId && <> · <Link href={`/admin/classes/${student.classId}`}>{student.className} results</Link></>}
       </p>
-      <h1>{student.name}</h1>
+      <h1 className="person">
+        <Avatar {...avatarPropsFor(staff, { id: student.id, name: student.name, role: "student", avatarVersion: student.avatarVersion }, settings)} size="lg" />
+        <span>{student.name}</span>
+      </h1>
       <p className="muted">{student.email} · registered {formatDate(student.createdAt)}</p>
+      {/* REMOVE PICTURE (admin only): only when the student has a picture that is really shown */}
+      {staff.role === "admin" && pictureVersionFor(staff, { id: student.id, role: "student", avatarVersion: student.avatarVersion }, settings) !== null && (
+        <div className="pf-remove-row">
+          <span className="muted">This student has added their own picture.</span>
+          <RemovePictureForm userId={student.id} />
+        </div>
+      )}
       <div className="toolbar">
         <a href={`/admin/students/${student.id}/export`} className="btn btn-small btn-ghost" download>Download attempts (CSV)</a>
       </div>

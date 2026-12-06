@@ -8,6 +8,10 @@ export default defineConfig({
     // SAFETY: tests must never reach the real (Neon) database. Tests that need a database
     // use the in-memory one in tests/helpers/pglite.ts. If a test ever forgets and uses the
     // real connection code, it gets this address, which cannot connect to anything.
-    env: { DATABASE_URL: "postgresql://tests-must-not-use-a-real-database:x@invalid.invalid:5432/none" },
+    env: {
+      DATABASE_URL: "postgresql://tests-must-not-use-a-real-database:x@invalid.invalid:5432/none",
+      // The code / AI marking tests run in "auto" mode; the teacher-checking tests set MARKING_MODE=teacher themselves.
+      MARKING_MODE: "auto",
+    },
   },
 });
