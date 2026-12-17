@@ -15,7 +15,7 @@ const ROLE_TEXT = { student: "Student", teacher: "Teacher", admin: "Main Admin" 
 export default async function ProfilePage() {
   const user = await requireUser();
   const site = await getFreshSiteSettings();
-  const canUpload = (user.role === "student" || user.role === "teacher") && personalPicturesOn(user.role, site);
+  const canUpload = personalPicturesOn(user.role, site); // the Main Admin always may
 
   // Only the version of the picture (a number) is needed, never the picture itself; the session lookup of this very
   // request already read it.
@@ -38,9 +38,7 @@ export default async function ProfilePage() {
           </div>
         </div>
 
-        {user.role === "admin" ? (
-          <p className="muted">The Main Admin has no personal picture: the school logo is shown instead.</p>
-        ) : canUpload ? (
+        {canUpload ? (
           <ProfileForm hasPicture={hasVisiblePicture} />
         ) : (
           <p className="muted">

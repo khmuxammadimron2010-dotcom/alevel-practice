@@ -87,7 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/questions">Questions</Link>}
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/classes">Classes</Link>}
               {full?.role === "teacher" && !checking && <Link href="/admin/review">Review</Link>}
-              {(full?.role === "student" || full?.role === "teacher") && <Link href="/profile">My profile</Link>}
+              {(full?.role === "student" || full?.role === "teacher" || full?.role === "admin") && <Link href="/profile">My profile</Link>}
               {user && !blocked && <Link href="/change-password">Change password</Link>}
               {/* The school's own website (opens in a new tab; a plain link). */}
               <a href={SCHOOL_WEBSITE} target="_blank" rel="noopener noreferrer">

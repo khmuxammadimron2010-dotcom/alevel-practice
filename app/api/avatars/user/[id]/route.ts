@@ -39,7 +39,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     getFreshSiteSettings(),
   ]);
   const role = rows[0]?.role;
-  if (!role || role === "admin") return notFound();
+  if (!role) return notFound();
+  if (role === "admin" && !isSelf) return notFound(); // the Main Admin's picture is for the Main Admin only
   if (!personalPicturesOn(role, settings)) return notFound();
 
   const bytes = rows[0].data;

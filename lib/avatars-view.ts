@@ -6,7 +6,7 @@
 //  - the Main Admin or an approved teacher viewing anyone: yes, if the switch for the PERSON's role is on;
 //  - a student viewing another student or a teacher: NEVER (they see the role logo);
 //  - switch off: NEVER (the stored picture is kept, just not shown);
-//  - the Main Admin never has a personal picture (the school logo is shown).
+//  - the Main Admin may choose their own picture (no switch); only the Main Admin sees it, everyone else sees the school logo.
 import type { SiteSettings } from "./site-settings";
 
 export type AvatarRole = "student" | "teacher" | "admin";
@@ -29,7 +29,7 @@ export interface AvatarPerson {
 export function personalPicturesOn(role: AvatarRole, settings: Pick<SiteSettings, "personalPicturesStudents" | "personalPicturesTeachers">): boolean {
   if (role === "student") return settings.personalPicturesStudents === true;
   if (role === "teacher") return settings.personalPicturesTeachers === true;
-  return false;
+  return true; // the Main Admin always may choose their own picture (no switch; only the admin themself ever sees it)
 }
 
 function versionNumber(v: number | string | null | undefined): number | null {
@@ -47,6 +47,7 @@ export function pictureVersionFor(viewer: AvatarViewer, person: AvatarPerson, se
   if (version === null) return null;
   if (!personalPicturesOn(person.role, settings)) return null;
   if (viewer.id === person.id) return version;
+  if (person.role === "admin") return null; // the Main Admin's own picture is visible to the Main Admin only
   if (viewer.role === "admin" || viewer.role === "teacher") return version;
   return null; // a student looking at somebody else
 }

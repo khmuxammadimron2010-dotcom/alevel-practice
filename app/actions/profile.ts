@@ -10,7 +10,6 @@ export type ProfileState = { done?: string; error?: string };
 export async function removeMyPictureAction(): Promise<ProfileState> {
   const user = await getActiveUser();
   if (!user) return { error: "Please log in again." };
-  if (user.role !== "student" && user.role !== "teacher") return { error: "The Main Admin has no personal picture." };
   try {
     await removeOwnAvatar({ id: user.id, role: user.role });
   } catch (err) {

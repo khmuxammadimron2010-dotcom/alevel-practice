@@ -324,14 +324,17 @@ describe("D. who can fetch a personal picture, and the headers of every answer",
     }
   });
 
-  it("the Main Admin never has a personal picture, even if a row were forced in", async () => {
+  it("the Main Admin's own picture works, and only the Main Admin can fetch it", async () => {
     loginAs(w.adminId);
-    expect((await postPicture(await png())).status).toBe(403);
-    expect(await getAvatarBytes(w.adminId)).toBeNull();
-    await w.rows("INSERT INTO user_avatars (user_id, data) VALUES ($1, $2)", [w.adminId, await png()]);
-    expect((await userGet(w.adminId)).status).toBe(404);
+    expect((await postPicture(await png())).status).toBe(200);
+    expect(await getAvatarBytes(w.adminId)).not.toBeNull();
+    expect((await userGet(w.adminId)).status).toBe(200);
     loginAs(teacherId);
     expect((await userGet(w.adminId)).status).toBe(404);
+    loginAs(w.alice);
+    expect((await userGet(w.adminId)).status).toBe(404);
+    logout();
+    expect([401, 404]).toContain((await userGet(w.adminId)).status);
   });
 
   it("logged-out visitors get nothing from either avatar route", async () => {
@@ -635,10 +638,10 @@ describe("J. rendered markup: names, lazy loading, fixed sizes", () => {
     });
   }
 
-  it("profile page for the Main Admin: no personal picture", async () => {
+  it("profile page for the Main Admin: the upload form is there and no picture address before one is added", async () => {
     loginAs(w.adminId);
     const page = await html(await ProfilePage());
-    expect(page).toContain("no personal picture");
+    expect(page).not.toContain("cannot add a picture");
     expect(page).not.toContain("/api/avatars/user/");
   });
 

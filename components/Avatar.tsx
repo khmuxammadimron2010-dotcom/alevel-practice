@@ -23,10 +23,11 @@ export async function Avatar({
   size?: AvatarSize;
 }) {
   const site = await getEffectiveSiteSettings();
-  if (role === "admin") return <AvatarPreview src={siteLogoUrl(site)} size={size} name={name} />;
+  if (role === "admin" && !pictureVersion) return <AvatarPreview src={siteLogoUrl(site)} size={size} name={name} />;
   if (pictureVersion) {
     return <AvatarPreview src={`/api/avatars/user/${Number(userId)}?v=${Number(pictureVersion)}`} size={size} name={name} />;
   }
+  if (role === "admin") return <AvatarPreview src={siteLogoUrl(site)} size={size} name={name} />;
   const choice = role === "student" ? site.studentLogo : site.teacherLogo;
   const imageId = role === "student" ? site.studentLogoImageId : site.teacherLogoImageId;
   if (choice === "upload" && imageId) {

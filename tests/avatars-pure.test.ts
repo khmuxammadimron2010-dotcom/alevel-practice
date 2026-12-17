@@ -66,9 +66,12 @@ describe("pictureVersionFor: who sees a personal picture", () => {
     expect(pictureVersionFor(admin, person(7, "teacher"), off)).toBe(1234);
     expect(pictureVersionFor(admin, person(7, "teacher"), on({ personalPicturesTeachers: false }))).toBeNull();
   });
-  it("the admin never has a personal picture", () => {
-    expect(pictureVersionFor(admin, person(1, "admin"), on())).toBeNull();
-    expect(personalPicturesOn("admin", on())).toBe(false);
+  it("the admin may have a personal picture (no switch), visible only to the admin", () => {
+    expect(pictureVersionFor(admin, person(1, "admin"), on())).toBe(1234);
+    expect(pictureVersionFor(admin, person(1, "admin"), on({ personalPicturesStudents: false, personalPicturesTeachers: false }))).toBe(1234);
+    expect(personalPicturesOn("admin", on())).toBe(true);
+    expect(pictureVersionFor({ id: 7, role: "teacher" }, person(1, "admin"), on())).toBeNull();
+    expect(pictureVersionFor({ id: 5, role: "student" }, person(1, "admin"), on())).toBeNull();
   });
   it("no picture (null / bad version) = null; a bigint string from pg works", () => {
     expect(pictureVersionFor(admin, person(5, "student", null), on())).toBeNull();

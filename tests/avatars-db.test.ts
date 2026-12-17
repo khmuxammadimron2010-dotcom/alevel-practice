@@ -77,9 +77,10 @@ describe("saving, replacing and removing a personal picture", () => {
     expect((await w.rows("SELECT avatar_version FROM users WHERE id = $1", [w.alice]))[0].avatar_version).toBeNull();
   });
 
-  it("the admin never gets a personal picture", async () => {
-    await setSwitches(true, true);
-    await expect(saveOwnAvatar(viewerOf(w.adminId, "admin"), await photo())).rejects.toThrow(AvatarError);
+  it("the admin may store their own picture even with every switch off", async () => {
+    await setSwitches(false, false);
+    await saveOwnAvatar(viewerOf(w.adminId, "admin"), await photo());
+    expect(await getAvatarBytes(w.adminId)).not.toBeNull();
   });
 
   it("strips EXIF / GPS metadata from what is stored", async () => {

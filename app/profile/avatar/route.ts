@@ -28,9 +28,6 @@ export async function POST(request: Request): Promise<Response> {
   if (Number.isFinite(length) && length > MAX_REQUEST_BYTES) {
     return Response.json({ error: "That picture is bigger than 1 MB. Please choose a smaller one." }, { status: 413 });
   }
-  if (user.role !== "student" && user.role !== "teacher") {
-    return Response.json({ error: "The Main Admin has no personal picture." }, { status: 403 });
-  }
 
   let formData: FormData;
   try {

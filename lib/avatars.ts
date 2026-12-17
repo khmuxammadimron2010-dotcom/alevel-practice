@@ -17,7 +17,6 @@ const HOUR_SECONDS = 60 * 60;
 
 /** Save the user's OWN picture. Throws AvatarError (plain English) when it is not allowed or the file is refused. */
 export async function saveOwnAvatar(user: AvatarViewer, bytes: Buffer): Promise<void> {
-  if (user.role === "admin") throw new AvatarError("The Main Admin uses the school logo.");
   const settings = await getFreshSiteSettings(); // the switch must be checked against the database, not the cache
   if (!personalPicturesOn(user.role, settings)) throw new AvatarError("Personal pictures are switched off.");
   if (!(await consumeRateLimit(`avatar:upload:user:${user.id}`, LIMITS.avatarUploadsPerHour, HOUR_SECONDS))) {

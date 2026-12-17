@@ -147,12 +147,12 @@ describe("(b) students and teachers and their own picture", () => {
     expect(flattenTree((r as { value: unknown }).value)).toMatch(/standard\s+student\s+logo/);
   });
 
-  it("the Main Admin cannot add a personal picture", async () => {
+  it("the Main Admin can add a personal picture of their own", async () => {
     loginAs(w.adminId);
     const res = await post(await png());
-    expect([400, 403]).toContain(res.status);
-    expect(await storedCount()).toBe(0);
-    expect(await pictureOf(w.adminId)).toBeNull();
+    expect(res.status).toBe(200);
+    expect(await storedCount()).toBe(1);
+    expect(await pictureOf(w.adminId)).not.toBeNull();
   });
 
   it("a person id sent in the form is ignored: the session user's picture changes, nobody else's", async () => {
