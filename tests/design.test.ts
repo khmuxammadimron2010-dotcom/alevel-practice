@@ -10,8 +10,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { farthestCornerRadius } from "../lib/theme-wave";
+import { DARK_LOGO_URL, ORIGINAL_LOGO_URL } from "../lib/site-settings";
+import { SchoolMark } from "../components/SchoolMark";
 
 const ROOT = path.resolve(__dirname, "..");
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
@@ -329,9 +333,9 @@ describe("the light / dark switch", () => {
 
   it("the dark theme is only variables: it never restyles individual elements (so nothing can be forgotten)", () => {
     const darkRules = withoutComments.split("}").map((r) => r.trim()).filter((r) => r.startsWith(':root[data-theme="dark"]'));
-    // the block itself, plus the two icon rules
-    expect(darkRules.length).toBe(3);
-    expect(darkRules.filter((r) => !/^:root\[data-theme="dark"\]\s*\{/.test(r) && !/theme-icon-(moon|sun)/.test(r))).toEqual([]);
+    // the block itself, the two icon rules, and the two rules that pick the violet or the white logo file
+    expect(darkRules.length).toBe(5);
+    expect(darkRules.filter((r) => !/^:root\[data-theme="dark"\]\s*\{/.test(r) && !/theme-icon-(moon|sun)/.test(r) && !/img\.logo-for-(light|dark)/.test(r))).toEqual([]);
   });
 });
 
@@ -367,6 +371,15 @@ describe("animations: CSS only, cheap, optional, and the same in both themes", (
     expect(block).toMatch(/animation:\s*none\s*!important/);
     expect(block).toMatch(/transition:\s*none\s*!important/);
     expect(block).toMatch(/\*/);
+  });
+
+  it('the "max" motion level exists, only runs for people who did not ask for reduced motion, and the phone gets no moving photo', () => {
+    expect(withoutComments).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?:root\[data-motion="max"\] main > \*/);
+    expect(withoutComments).toMatch(/@media \(prefers-reduced-motion: no-preference\) and \(min-width: 761px\) \{[\s\S]*?max-kenburns/);
+    expect(withoutComments).toMatch(/@media \(prefers-reduced-motion: no-preference\) and \(hover: hover\) \{[\s\S]*?\.btn:hover/);
+    // every "max" rule sits inside one of those media blocks (the only exception is the small preview in /admin/personalize)
+    const outside = withoutComments.replace(/@media[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/g, "");
+    expect(outside.match(/data-motion="max"/g) ?? []).toEqual([]);
   });
 
   it("hover lift only applies to devices that really hover (not phones)", () => {
@@ -454,17 +467,16 @@ describe("the logo is used exactly as it is, in both themes", () => {
   it("the header, the login page and the register page show it; the school name is next to it and in the titles and footer", () => {
     // the default logo and name live in lib/site-settings.ts; /admin/personalize can change them
     const settingsLib = read("lib/site-settings.ts");
-    expect(settingsLib).toContain('ORIGINAL_LOGO_URL = "/dis-logo.png"');
+    expect(settingsLib).toContain("ORIGINAL_LOGO_URL = `/dis-logo.png?v=${LOGO_VERSION}`");
+    expect(settingsLib).toContain("DARK_LOGO_URL = `/dis-logo-white.png?v=${LOGO_VERSION}`");
     expect(settingsLib).toContain('SCHOOL_NAME_DEFAULT = "Dombit International School"');
     const layout = read("app/layout.tsx");
-    expect(layout).toMatch(/<img src=\{logoUrl\}[^>]*className="brand-logo"/);
-    expect(layout).toMatch(/const logoUrl = siteLogoUrl\(site\)/);
+    expect(layout).toMatch(/<SchoolMark site=\{site\}[^>]*className="brand-logo"/);
     expect(layout).toMatch(/template:\s*`%s · \$\{school\}`/);
     expect(layout).toMatch(/<span className="brand-name">\{site\.schoolName\}<\/span>/);
     expect(layout).toMatch(/<footer[\s\S]*\{site\.schoolName\}[\s\S]*Cambridge University Press/);
     for (const page of ["app/login/page.tsx", "app/register/page.tsx"]) {
-      expect(read(page), page).toMatch(/<img src=\{logoUrl\}/);
-      expect(read(page), page).toMatch(/const logoUrl = siteLogoUrl\(site\)/);
+      expect(read(page), page).toMatch(/<SchoolMark site=\{site\}/);
       expect(read(page), page).toContain("{site.schoolName}");
     }
   });
@@ -516,10 +528,46 @@ describe("the logo is used exactly as it is, in both themes", () => {
       const i = (y * width + x) * 4;
       return `#${[0, 1, 2].map((k) => rgba[i + k].toString(16).padStart(2, "0")).join("")}`;
     };
-    expect(width).toBe(1181);
-    expect(height).toBe(1320);
-    expect(pixel(200, 200)).toBe(colour("--violet-600")); // the big violet D
-    expect(pixel(150, 1250)).toBe(colour("--violet-950")); // the dark triangle
+    expect(width).toBe(814);
+    expect(height).toBe(551);
+    expect(pixel(320, 30)).toBe(colour("--violet-600")); // the big violet D
+    expect(pixel(350, 250)).toBe(colour("--violet-950")); // the dark triangle
+  });
+
+  it("the white logo (dark mode) is the supplied file byte for byte, and the violet one is the same drawing in the two brand colours", () => {
+    const whiteFile = path.join(ROOT, "design/dis-logo-white.png");
+    expect(Buffer.compare(fs.readFileSync(whiteFile), fs.readFileSync(path.join(ROOT, "public/dis-logo-white.png")))).toBe(0);
+    const white = decodePng(fs.readFileSync(whiteFile));
+    const violet = decodePng(fs.readFileSync(original));
+    expect([white.width, white.height]).toEqual([violet.width, violet.height]);
+    let same = 0;
+    let total = 0;
+    for (let i = 0; i < white.rgba.length; i += 4) {
+      if (white.rgba[i + 3] < 250) continue; // only the solid pixels (edges are blended)
+      total++;
+      const w = white.rgba[i];
+      const hex = `#${[0, 1, 2].map((k) => violet.rgba[i + k].toString(16).padStart(2, "0")).join("")}`;
+      // white -> brand violet, the light-grey triangle -> the dark violet; same transparency everywhere
+      if (w >= 250 ? hex === colour("--violet-600") : w <= 210 ? hex === colour("--violet-950") : true) same++;
+      expect(violet.rgba[i + 3]).toBe(white.rgba[i + 3]);
+    }
+    expect(total).toBeGreaterThan(50_000);
+    expect(same).toBe(total);
+  });
+
+  it("the logo markup carries BOTH files for the original logo (CSS shows one per theme), and ONE picture for an uploaded logo", () => {
+    const original = renderToStaticMarkup(createElement(SchoolMark, { site: { logoImageId: null }, width: 60, height: 40, className: "brand-logo" }));
+    expect(original).toContain(`src="${ORIGINAL_LOGO_URL}"`);
+    expect(original).toContain(`src="${DARK_LOGO_URL}"`);
+    expect(original).toMatch(/class="brand-logo logo-official logo-for-light"/);
+    expect(original).toMatch(/class="brand-logo logo-official logo-for-dark"/);
+    const uploaded = renderToStaticMarkup(createElement(SchoolMark, { site: { logoImageId: 7 }, width: 60, height: 40, className: "brand-logo" }));
+    expect(uploaded.match(/<img/g)?.length).toBe(1);
+    expect(uploaded).not.toContain("logo-for-");
+    // CSS: the dark-mode picture is hidden unless the theme is dark, and the light one is hidden in dark mode
+    expect(withoutComments).toMatch(/:root img\.logo-for-dark\s*\{\s*display:\s*none/);
+    expect(withoutComments).toMatch(/:root\[data-theme="dark"\] img\.logo-for-dark\s*\{\s*display:\s*block/);
+    expect(withoutComments).toMatch(/:root\[data-theme="dark"\] img\.logo-for-light\s*\{\s*display:\s*none/);
   });
 });
 

@@ -19,11 +19,11 @@ import {
   clampSettings,
   minVeil,
   settingsCss,
-  siteLogoUrl,
   type AccentKey,
   type BackgroundKind,
   type SiteSettings,
 } from "@/lib/site-settings";
+import { SchoolMark } from "@/components/SchoolMark";
 import { resetPersonalizeAction, savePersonalizeAction, type PersonalizeState } from "@/app/actions/personalize";
 
 const initialState: PersonalizeState = {};
@@ -133,7 +133,6 @@ export function PersonalizeForm({ initial, schoolPhotoReady }: { initial: SiteSe
   const { settings: shown, warnings } = useMemo(() => clampSettings(draft), [draft]);
   const lowestVeil = minVeil(draft.background);
 
-  const logoUrl = siteLogoUrl(shown);
 
   const previewCss = useMemo(() => {
     const parts = [basePalette, scoped(settingsCss(shown), ".pz-preview", '.pz-preview[data-theme="dark"]')];
@@ -384,13 +383,16 @@ export function PersonalizeForm({ initial, schoolPhotoReady }: { initial: SiteSe
             </fieldset>
             <fieldset className="pz-subgroup">
               <legend>Animations</legend>
-              {(["normal", "reduced", "off"] as const).map((v) => (
+              {(["max", "normal", "reduced", "off"] as const).map((v) => (
                 <label key={v} className="choice">
                   <input type="radio" name="animations" value={v} checked={draft.animations === v} onChange={() => set("animations", v)} />
-                  {v === "normal" ? "Normal" : v === "reduced" ? "Reduced" : "Off"}
+                  {v === "max" ? "Max (full show)" : v === "normal" ? "Normal" : v === "reduced" ? "Reduced" : "Off"}
                 </label>
               ))}
-              <p className="muted pz-help">Devices set to reduce motion always get reduced.</p>
+              <p className="muted pz-help">
+                Max adds bouncy staggered page entrances, shine on buttons, bigger hover effects, popping chart dots, sliding table rows and slowly
+                moving backgrounds. Devices set to reduce motion always get none.
+              </p>
             </fieldset>
             <fieldset className="pz-subgroup">
               <legend>Corners</legend>
@@ -612,8 +614,7 @@ export function PersonalizeForm({ initial, schoolPhotoReady }: { initial: SiteSe
           <div className="pz-pv-veil" aria-hidden="true" />
           <div className="pz-pv-content" aria-hidden="true">
             <div className="pz-pv-header">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="pz-pv-emblem" src={logoUrl} alt="" />
+              <SchoolMark site={shown} width={57} height={38} className="pz-pv-emblem" />
               <span className="pz-pv-name">{shown.schoolName}</span>
             </div>
             <div className="pz-pv-card">

@@ -7,7 +7,8 @@ import { Avatar } from "@/components/Avatar";
 import { avatarPropsFor } from "@/lib/avatars-view";
 import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { teachersMarkEverything } from "@/lib/teacher-checking";
-import { htmlAttributes, settingsCss, siteLogoUrl } from "@/lib/site-settings";
+import { htmlAttributes, settingsCss } from "@/lib/site-settings";
+import { SchoolMark } from "@/components/SchoolMark";
 import "./globals.css";
 
 // Runs in <head>, BEFORE the page paints, so a visitor who chose dark never sees a flash of light colours.
@@ -38,7 +39,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Asked together: the look chosen on /admin/personalize is kept in memory, but about once a minute it is re-read from
   // the database, and then the page must not wait for that AFTER the session lookup.
   const [user, site] = await Promise.all([getCurrentUser(), getEffectiveSiteSettings()]);
-  const logoUrl = siteLogoUrl(site);
   // A user who must choose a new password sees no site links yet, only "Change password" and "Log out".
   // A teacher who is waiting for approval (or rejected / deactivated) sees only "Log out". (The menu is just a courtesy:
   // every page and action checks this again on the server.)
@@ -67,8 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="brand">
               {/* The official logo file, unchanged (public/dis-logo.png is a copy of design/dis-logo.png), or the PNG the */}
               {/* Main Admin uploaded on /admin/personalize (served by /api/site-images). */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={logoUrl} alt="" width={36} height={40} className="brand-logo" />
+              <SchoolMark site={site} width={60} height={40} className="brand-logo" />
               <span className="brand-name">{site.schoolName}</span>
             </Link>
             <nav className="nav" aria-label="Main">

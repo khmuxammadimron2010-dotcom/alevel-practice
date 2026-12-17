@@ -355,6 +355,12 @@ code { background: var(--surface-tint); border: 1px solid var(--border); border-
 }
 
 /* ---------- login / register: a big logo ---------- */
+/* The official logo comes as two finished files (violet for light mode, white for dark mode; components/SchoolMark.tsx).
+   CSS only picks the one that matches the theme. Both are drawn on the page directly: no badge, so no tile padding. */
+:root img.logo-official { background: transparent; padding: 0; border-radius: 0; }
+:root img.logo-for-dark { display: none; }
+:root[data-theme="dark"] img.logo-for-dark { display: block; }
+:root[data-theme="dark"] img.logo-for-light { display: none; }
 .auth-logo { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin: 0 0 1.25rem; text-align: center; }
 .auth-logo img { display: block; box-sizing: content-box; height: 5.5rem; width: auto; background: var(--tile-bg); padding: var(--tile-pad-lg); border-radius: var(--tile-radius-lg); }
 .auth-school { margin: 0; font-weight: 800; font-size: 1.1rem; color: var(--heading); letter-spacing: -0.005em; }
@@ -1203,6 +1209,67 @@ textarea.qt-part-answer { min-height: calc(4 * 2rem + 1rem); } /* at least four 
 :root[data-motion="off"]::view-transition-group(*), :root[data-motion="off"]::view-transition-old(*), :root[data-motion="off"]::view-transition-new(*) { animation: none !important; }
 :root[data-motion="off"] { scroll-behavior: auto; }
 :root[data-motion="off"] .btn:hover, :root[data-motion="off"] .card:hover, :root[data-motion="off"] .theme-toggle:hover { transform: none; }
+/* "max": the full show. Same rules as everywhere: CSS only, only transform / opacity / stroke dashes, colours from variables.
+   Anyone whose device asks for reduced motion still gets none (the !important rule near the top wins over everything here). */
+@keyframes max-rise { 0% { opacity: 0; transform: translateY(32px) scale(0.95); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes max-pop { 0% { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.4); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes max-row { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
+@keyframes max-float { 0%, 100% { transform: translateY(0) rotate(0deg); } 25% { transform: translateY(-14px) rotate(1.6deg); } 75% { transform: translateY(-7px) rotate(-1.6deg); } }
+@keyframes max-drift { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(28px, -32px) scale(1.12); } 66% { transform: translate(-20px, -14px) scale(0.94); } }
+@keyframes max-kenburns { from { transform: scale(1.05) translate(0, 0); } to { transform: scale(1.16) translate(-1.5%, -1%); } }
+@keyframes max-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes max-sheen { from { transform: translateX(-130%) skewX(-20deg); } to { transform: translateX(230%) skewX(-20deg); } }
+@keyframes max-line { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* pages: every block rises in one after the other, with a little overshoot */
+  :root[data-motion="max"] main > *, :root[data-motion="max"] .stu-page > .card, :root[data-motion="max"] .stu-page > .stu-hero, :root[data-motion="max"] .stu-page > .chart-card { animation: max-rise 0.75s cubic-bezier(0.22, 1.25, 0.36, 1) backwards; }
+  :root[data-motion="max"] main > :nth-child(2), :root[data-motion="max"] .stu-page > :nth-child(2) { animation-delay: 0.08s; }
+  :root[data-motion="max"] main > :nth-child(3), :root[data-motion="max"] .stu-page > :nth-child(3) { animation-delay: 0.16s; }
+  :root[data-motion="max"] main > :nth-child(4), :root[data-motion="max"] .stu-page > :nth-child(4) { animation-delay: 0.24s; }
+  :root[data-motion="max"] main > :nth-child(5), :root[data-motion="max"] .stu-page > :nth-child(5) { animation-delay: 0.32s; }
+  :root[data-motion="max"] main > :nth-child(n+6), :root[data-motion="max"] .stu-page > :nth-child(n+6) { animation-delay: 0.4s; }
+  :root[data-motion="max"] h1::after { transform-origin: left center; animation: max-line 0.9s 0.35s var(--ease) backwards; }
+  /* the logo and the menu */
+  :root[data-motion="max"] .brand-logo { transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  :root[data-motion="max"] .brand:hover .brand-logo { transform: rotate(-4deg) scale(1.12); }
+  :root[data-motion="max"] .nav a { transition: background 0.15s, color 0.15s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  :root[data-motion="max"] .nav a:hover { transform: translateY(-2px) scale(1.05); }
+  /* buttons: a bouncy hover and a light band that sweeps across the filled ones */
+  :root[data-motion="max"] .btn { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s var(--ease), background 0.15s; }
+  :root[data-motion="max"] .btn:not(.btn-ghost) { position: relative; overflow: hidden; }
+  :root[data-motion="max"] .btn:not(.btn-ghost)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, var(--shimmer) 50%, transparent 70%); transform: translateX(-130%) skewX(-20deg); }
+  /* charts and tables */
+  :root[data-motion="max"] .chart-line { animation-duration: 1.8s; }
+  :root[data-motion="max"] .chart-dot { transform-box: fill-box; transform-origin: center; animation: max-pop 0.6s 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+  :root[data-motion="max"] .chart-bar { animation-duration: 1.2s; animation-timing-function: cubic-bezier(0.34, 1.3, 0.64, 1); }
+  :root[data-motion="max"] .stu-meter-fill { animation-duration: 1.3s; animation-timing-function: cubic-bezier(0.34, 1.3, 0.64, 1); }
+  :root[data-motion="max"] .table tbody tr { animation: max-row 0.5s var(--ease) backwards; }
+  :root[data-motion="max"] .table tbody tr:nth-child(n+9) { animation-delay: 0.45s; }
+  :root[data-motion="max"] .table tbody tr:nth-child(2) { animation-delay: 0.05s; }
+  :root[data-motion="max"] .table tbody tr:nth-child(3) { animation-delay: 0.1s; }
+  :root[data-motion="max"] .table tbody tr:nth-child(4) { animation-delay: 0.15s; }
+  :root[data-motion="max"] .table tbody tr:nth-child(5) { animation-delay: 0.2s; }
+  :root[data-motion="max"] .table tbody tr:nth-child(6) { animation-delay: 0.25s; }
+  :root[data-motion="max"] .table tbody tr:nth-child(7) { animation-delay: 0.3s; }
+  :root[data-motion="max"] .table tbody tr:nth-child(8) { animation-delay: 0.35s; }
+  /* log-in / register: the floating shapes move further */
+  :root[data-motion="max"] .pub-float-a, :root[data-motion="max"] .pub-float-b, :root[data-motion="max"] .pub-float-c, :root[data-motion="max"] .pub-status { animation-name: max-float; }
+  :root[data-motion="max"] .pub-orb-1, :root[data-motion="max"] .pub-orb-2 { animation-name: max-drift; }
+  /* the theme-change wave takes its time */
+  :root[data-motion="max"]::view-transition-new(root) { animation-duration: 0.95s; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  :root[data-motion="max"] .btn:hover { transform: translateY(-3px) scale(1.05); }
+  :root[data-motion="max"] .btn:not(.btn-ghost):hover::after { animation: max-sheen 0.85s var(--ease); }
+  :root[data-motion="max"] .card:hover { transform: translateY(-6px) scale(1.015); }
+  :root[data-motion="max"] .question:hover, :root[data-motion="max"] .chart-card:hover, :root[data-motion="max"] .narrow:hover, :root[data-motion="max"] .card:has(> .table):hover { transform: none; } /* big reading areas stay still */
+}
+/* the background moves slowly (laptops and larger only: a blurred, moving photo is too heavy for a cheap phone) */
+@media (prefers-reduced-motion: no-preference) and (min-width: 761px) {
+  :root[data-motion="max"][data-bg="photo"] body::before { animation: max-kenburns 40s ease-in-out infinite alternate; }
+  :root[data-motion="max"][data-bg^="gradient-"] body::before { animation: max-breathe 20s ease-in-out infinite; }
+}
+.pz-preview[data-pz-motion="max"] .pz-pv-dot { animation-duration: 0.8s; }
 /* the welcome line under "Log in" (typed on /admin/personalize; plain text) */
 .auth-welcome { margin: -0.7rem 0 1.3rem; text-align: center; overflow-wrap: anywhere; }
 /* ===== SITE BACKGROUND AND MOTION: END ===== */

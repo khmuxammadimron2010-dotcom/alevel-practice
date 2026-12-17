@@ -75,6 +75,8 @@ describe("clampSettings never trusts its input", () => {
     // and every listed option is accepted as it is
     for (const o of BACKGROUND_OPTIONS.filter((x) => x.value !== "upload")) expect(clampSettings({ background: o.value }).settings.background).toBe(o.value);
     for (const o of ACCENT_OPTIONS) expect(clampSettings({ accent: o.value }).settings.accent).toBe(o.value);
+    expect(clampSettings({ animations: "max" }).settings.animations).toBe("max"); // the full-show motion level
+    expect(htmlAttributes(with_({ animations: "max" }))["data-motion"]).toBe("max");
     expect(clampSettings({ defaultTheme: "dark", animations: "off", corners: "sharp", shadows: "none" }).settings).toMatchObject({ defaultTheme: "dark", animations: "off", corners: "sharp", shadows: "none" });
   });
 
@@ -272,7 +274,7 @@ describe("addresses and <html> attributes", () => {
   });
 
   it("the logo is the original file unless a PNG was uploaded", () => {
-    expect(siteLogoUrl(DEFAULT_SETTINGS)).toBe("/dis-logo.png");
+    expect(siteLogoUrl(DEFAULT_SETTINGS)).toMatch(/^\/dis-logo\.png\?v=\d+$/);
     expect(siteLogoUrl(with_({ logoImageId: 4 }))).toBe("/api/site-images/4?size=full&v=4");
   });
 

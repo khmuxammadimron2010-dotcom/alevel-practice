@@ -5,7 +5,7 @@ import { env } from "@/lib/env";
 import { googleMessageFor } from "@/lib/google/oauth";
 import { PublicHero } from "@/app/PublicArt";
 import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
-import { siteLogoUrl } from "@/lib/site-settings";
+import { SchoolMark } from "@/components/SchoolMark";
 import { LoginForm } from "./LoginForm";
 
 export const metadata = { title: "Log in" };
@@ -18,7 +18,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const notice = googleMessageFor((await searchParams).google);
   // School name, logo and welcome line from /admin/personalize (kept in memory; the original logo is /dis-logo.png).
   const site = await getEffectiveSiteSettings();
-  const logoUrl = siteLogoUrl(site);
 
   return (
     // Two sides on a laptop (a violet welcome panel and the form), stacked on a phone. Layout only.
@@ -27,8 +26,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="pub-panel">
         {/* The official logo, larger on the log-in page (the file is unchanged). */}
         <div className="auth-logo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logoUrl} alt="" width={98} height={110} />
+          <SchoolMark site={site} width={164} height={110} />
           <p className="auth-school">{site.schoolName}</p>
         </div>
         <h1>Log in</h1>

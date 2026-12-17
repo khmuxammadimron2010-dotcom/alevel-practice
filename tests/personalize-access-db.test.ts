@@ -329,7 +329,8 @@ describe("(f) saved settings reach the pages everybody sees", () => {
     const login = flattenTree(await LoginPage({ searchParams: Promise.resolve({}) }));
     expect(login).toContain("Maple Academy ZZ");
     expect(login).toContain("Hello from Maple ZZ");
-    expect(login).toContain(ORIGINAL_LOGO_URL);
+    // the logo is drawn by <SchoolMark site=...>: its props carry the settings, the markup (both files) is tested in design.test.ts
+    expect(login).toContain("164");
 
     const layout = flattenTree(await RootLayout({ children: null }));
     expect(layout).toContain("Maple Academy ZZ");

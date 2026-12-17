@@ -12,7 +12,7 @@
 export type BackgroundKind = "none" | "school" | "gradient-dawn" | "gradient-dusk" | "gradient-lilac" | "upload";
 export type AccentKey = "logo" | "deep" | "bright" | "plum" | "indigo";
 export type ThemeChoice = "light" | "dark";
-export type MotionChoice = "normal" | "reduced" | "off";
+export type MotionChoice = "normal" | "reduced" | "off" | "max";
 export type CornerChoice = "rounded" | "sharp";
 export type ShadowChoice = "soft" | "none";
 /** Built-in icon designs for the student / teacher logo, or "upload" (an uploaded 256x256 picture). */
@@ -352,7 +352,7 @@ export function clampSettings(raw: Partial<Record<keyof SiteSettings, unknown>>)
       schoolName,
       welcomeLine,
       defaultTheme: pick(input.defaultTheme, ["light", "dark"] as const, d.defaultTheme),
-      animations: pick(input.animations, ["normal", "reduced", "off"] as const, d.animations),
+      animations: pick(input.animations, ["normal", "reduced", "off", "max"] as const, d.animations),
       corners: pick(input.corners, ["rounded", "sharp"] as const, d.corners),
       shadows: pick(input.shadows, ["soft", "none"] as const, d.shadows),
       logoImageId: toId(input.logoImageId),
@@ -374,7 +374,11 @@ export function clampSettings(raw: Partial<Record<keyof SiteSettings, unknown>>)
 
 /** The school photo prepared by scripts/prepare-backgrounds.mjs (served from public/backgrounds/). */
 export const SCHOOL_BACKGROUND = { full: "/backgrounds/dombit-school.webp", small: "/backgrounds/dombit-school-small.webp" } as const;
-export const ORIGINAL_LOGO_URL = "/dis-logo.png";
+/** Bump when the logo files change: the files are cached for a week, a new ?v= makes browsers fetch the new ones. */
+export const LOGO_VERSION = 2;
+/** The official logo, violet (LIGHT mode). The white version for DARK mode is DARK_LOGO_URL (see components/SchoolMark.tsx). */
+export const ORIGINAL_LOGO_URL = `/dis-logo.png?v=${LOGO_VERSION}`;
+export const DARK_LOGO_URL = `/dis-logo-white.png?v=${LOGO_VERSION}`;
 
 /** Address of a stored site image (app/api/site-images/[id]). A stored image never changes, so its id is also the ?v=. */
 export function siteImageUrl(id: number, size: "full" | "small"): string {

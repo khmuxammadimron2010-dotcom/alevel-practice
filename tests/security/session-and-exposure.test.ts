@@ -194,7 +194,7 @@ describe("14a. what can be reached from the internet: static checks (live HTTP c
   const listed = (file: string) => read(file).split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 
   it("public/ (the only folder served as plain files) holds just the logo (and, once prepared, the school photo)", () => {
-    expect(fs.readdirSync(path.join(ROOT, "public")).filter((f) => f !== "backgrounds")).toEqual(["dis-logo.png"]);
+    expect(fs.readdirSync(path.join(ROOT, "public")).filter((f) => f !== "backgrounds").sort()).toEqual(["dis-logo-white.png", "dis-logo.png"]);
     // scripts/prepare-backgrounds.mjs may add public/backgrounds/: only the two WebP copies of the school photo
     const bg = path.join(ROOT, "public", "backgrounds");
     if (fs.existsSync(bg)) for (const f of fs.readdirSync(bg)) expect(f).toMatch(/^dombit-school(-small)?.webp$/);

@@ -46,6 +46,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
       },
       {
+        // The white logo for dark mode: same caching (the pages ask for it with ?v=, see LOGO_VERSION in lib/site-settings.ts).
+        source: "/dis-logo-white.png",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+      },
+      {
         // The school photo for the "School photo" background (made by scripts/prepare-backgrounds.mjs). Big files that
         // change only when the photo is replaced and the site redeployed: one week, like the logo.
         source: "/backgrounds/:file*",

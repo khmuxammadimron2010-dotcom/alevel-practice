@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { googleMessageFor } from "@/lib/google/oauth";
 import { PublicHero } from "@/app/PublicArt";
 import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
-import { siteLogoUrl } from "@/lib/site-settings";
+import { SchoolMark } from "@/components/SchoolMark";
 import { RegisterForm } from "./RegisterForm";
 
 export const metadata = { title: "Create your account" };
@@ -20,7 +20,6 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   const notice = googleMessageFor((await searchParams).google);
   // School name, logo from /admin/personalize (kept in memory; the original logo is /dis-logo.png).
   const site = await getEffectiveSiteSettings();
-  const logoUrl = siteLogoUrl(site);
 
   return (
     // Two sides on a laptop (a violet welcome panel and the form), stacked on a phone. Layout only.
@@ -29,8 +28,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
       <div className="pub-panel">
         {/* The official logo, larger on the register page (the file is unchanged). */}
         <div className="auth-logo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logoUrl} alt="" width={98} height={110} />
+          <SchoolMark site={site} width={164} height={110} />
           <p className="auth-school">{site.schoolName}</p>
         </div>
         <h1>Create your account</h1>
