@@ -64,16 +64,25 @@ export default async function CheckTestPage({ params }: { params: Promise<{ atte
         <p>
           <strong>{attempt.studentName}</strong>
           {attempt.className ? ` · ${attempt.className}` : ""}
-          {access.finishedAt && <> · finished {formatDateTime(access.finishedAt)}</>}
+          {access.inProgress ? <> · still working on the test</> : access.finishedAt && <> · finished {formatDateTime(access.finishedAt)}</>}
         </p>
-        <p className="muted">
-          Give every answer a mark. The student sees nothing until you press &quot;Finish checking and send to student&quot;.
-          Empty answers start at 0.
-        </p>
+        {access.inProgress ? (
+          <p className="muted">
+            The student is still working and has sent you the answers below. Give them marks and press &quot;Save for later&quot;.
+            The student sees nothing yet. When they hand in the whole test, it comes back to your list so you can mark the
+            rest and finish checking.
+          </p>
+        ) : (
+          <p className="muted">
+            Give every answer a mark. The student sees nothing until you press &quot;Finish checking and send to student&quot;.
+            Empty answers start at 0.
+          </p>
+        )}
       </div>
 
-      <CheckForm attemptId={attempt.id}>
+      <CheckForm attemptId={attempt.id} canFinish={!access.inProgress}>
         {answers.map((a, i) => {
+          if (access.inProgress && !a.sent) return null; // not sent yet: not for the teacher
           const suggestion = suggestMark(a);
           const shownMark = String(a.mark ?? (isAnswered(a.type, a.answer) ? "" : "0")); // an empty answer starts at 0
           return (

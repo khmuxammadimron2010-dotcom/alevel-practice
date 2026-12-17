@@ -445,7 +445,7 @@ describe("10. SQL injection through every input, search and filter", () => {
       const src = fs.readFileSync(f, "utf8");
       for (const m of src.matchAll(/(?:query|exec)(?:<[^>]*>)?\(\s*`([^`]*)`/gs)) for (const x of m[1].matchAll(/\$\{([^}]*)\}/g)) interpolations.push(`${path.relative(ROOT, f)}: ${x[1].trim()}`);
     }
-    const SAFE = /^(where\.sql|where|extra|COVER|ORDER|whereSql|classSql|inScope|condition|idParam|dir|REVIEW_PAGE_SIZE|PAGE_SIZE|STUDENTS_PAGE_SIZE|STUDENT_ATTEMPTS_PAGE_SIZE|where\.join\(" AND "\)|onlyUnfinished \? "AND a\.status = 'in_progress'" : ""|HAS_TEACHER_SQL|WAITING_SQL|mayCheckSql\("\$[12]"\)|CHECK_PAGE_SIZE|\(page - 1\) \* CHECK_PAGE_SIZE|\(page - 1\) \* (?:PAGE_SIZE|(?:REVIEW|STUDENTS)_PAGE_SIZE)|\(pageNo - 1\) \* STUDENT_ATTEMPTS_PAGE_SIZE)$/;
+    const SAFE = /^(where\.sql|where|extra|COVER|ORDER|whereSql|classSql|inScope|condition|idParam|dir|REVIEW_PAGE_SIZE|PAGE_SIZE|STUDENTS_PAGE_SIZE|STUDENT_ATTEMPTS_PAGE_SIZE|where\.join\(" AND "\)|onlyUnfinished \? "AND a\.status = 'in_progress'" : ""|HAS_TEACHER_SQL|WAITING_SQL|WAITING_SINCE_SQL|mayCheckSql\("\$[12]"\)|CHECK_PAGE_SIZE|\(page - 1\) \* CHECK_PAGE_SIZE|\(page - 1\) \* (?:PAGE_SIZE|(?:REVIEW|STUDENTS)_PAGE_SIZE)|\(pageNo - 1\) \* STUDENT_ATTEMPTS_PAGE_SIZE)$/;
     expect(interpolations.length).toBeGreaterThan(5);
     expect(interpolations.filter((i) => !SAFE.test(i.split(": ").slice(1).join(": ")))).toEqual([]);
   });

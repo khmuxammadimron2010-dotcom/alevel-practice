@@ -5,7 +5,7 @@
 import { redirect } from "next/navigation";
 import { getActiveUser, requireStudent } from "@/lib/auth";
 import { LIMITS, consumeRateLimit } from "@/lib/rate-limit";
-import { restartAttemptWithNewQuestions, saveAnswer, startOrResumeAttempt, type Level } from "@/lib/student/attempts";
+import { restartAttemptWithNewQuestions, saveAnswer, sendAnswer, startOrResumeAttempt, type Level } from "@/lib/student/attempts";
 import { finishAttempt } from "@/lib/marking/finish";
 
 /** Start a test (or resume the unfinished one). Used as a plain form action: works without JavaScript. */
@@ -43,7 +43,7 @@ export async function restartTestAction(formData: FormData): Promise<void> {
 
 export type SaveActionResult =
   | { ok: true }
-  | { ok: false; reason: "login" | "finished" | "invalid" | "not_found" | "rate_limited" };
+  | { ok: false; reason: "login" | "finished" | "invalid" | "not_found" | "rate_limited" | "locked" };
 
 /**
  * Autosave one answer. Returns a result instead of throwing, so the page can show
@@ -66,6 +66,23 @@ export async function saveAnswerAction(
   const result = await saveAnswer(user.id, attemptId, questionId, text, seq);
   // "stale" = a newer version of this answer is already stored: nothing to do, nothing lost.
   return result === "saved" || result === "stale" ? { ok: true } : { ok: false, reason: result };
+}
+
+export type SendActionResult =
+  | { ok: true }
+  | { ok: false; reason: "login" | "finished" | "empty" | "not_found" | "rate_limited" | "invalid" };
+
+/**
+ * "Send to teacher" for one answer of the student's own unfinished test. The test page saves the answer first, then calls this.
+ * The student id comes from the session. A sent answer is locked; marks stay hidden until the whole test is checked.
+ */
+export async function sendAnswerAction(attemptId: number, questionId: number): Promise<SendActionResult> {
+  const user = await getActiveUser();
+  if (!user) return { ok: false, reason: "login" };
+  if (!Number.isInteger(attemptId) || !Number.isInteger(questionId)) return { ok: false, reason: "invalid" };
+  if (!(await consumeRateLimit(`send:user:${user.id}`, LIMITS.savePerMinute, 60))) return { ok: false, reason: "rate_limited" };
+  const result = await sendAnswer(user.id, attemptId, questionId);
+  return result === "sent" || result === "already" ? { ok: true } : { ok: false, reason: result };
 }
 
 export type FinishActionResult = { ok: true; path: string } | { ok: false; error: string };

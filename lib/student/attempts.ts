@@ -8,7 +8,7 @@
 //      if the attempt does not exist.
 import { query, withTransaction } from "../db";
 import { isUniqueViolation } from "../pg-errors";
-import { answerShape } from "../question-answer";
+import { answerShape, isAnswered } from "../question-answer";
 import { MAX_ANSWER_CHARS } from "../question-parts";
 import { teachersMarkEverything } from "../teacher-checking";
 import { STUDENT_UI_TYPES } from "./question-types";
@@ -124,8 +124,10 @@ export async function restartAttemptWithNewQuestions(userId: number, attemptId: 
   const removed = await withTransaction(async (client) => {
     const rows = await client.query<{ subject_id: number; topic_id: number | null; level: Level | null; retired: number; in_use: number }>(
       `SELECT a.subject_id, a.topic_id, a.level,
+              -- a test with an answer already sent to the teacher is never thrown away
+              (CASE WHEN EXISTS (SELECT 1 FROM answers s WHERE s.attempt_id = a.id AND s.sent_at IS NOT NULL) THEN 0 ELSE
               (SELECT count(*) FROM answers an JOIN questions q ON q.id = an.question_id
-                WHERE an.attempt_id = a.id AND q.retired_at IS NOT NULL)::int AS retired,
+                WHERE an.attempt_id = a.id AND q.retired_at IS NOT NULL) END)::int AS retired,
               (SELECT count(*) FROM questions q
                 WHERE q.topic_id = a.topic_id AND (a.level IS NULL OR q.level = a.level)
                   AND q.type = ANY($3::text[]) AND q.retired_at IS NULL)::int AS in_use
@@ -162,6 +164,7 @@ export type TestQuestion = {
   maxMarks: number;
   imageUrl: string | null;
   answer: string; // what the student has saved so far (mcq: the chosen option's index; fill_blank / match: JSON text, see lib/question-answer.ts)
+  sent: boolean; // the student pressed "Send to teacher" for this answer: it is locked and the teacher can check it now
 };
 
 export type AttemptInfo = {
@@ -196,7 +199,7 @@ export async function getTestForUser(
     ),
     query<TestQuestion>(
       `SELECT q.id, q.type, q.text, q.options, q.items, q.blank_count AS "blankCount", q.max_marks AS "maxMarks",
-              q.image_url AS "imageUrl", ans.answer_text AS answer
+              q.image_url AS "imageUrl", ans.answer_text AS answer, (ans.sent_at IS NOT NULL) AS sent
          FROM attempts a
          JOIN answers ans ON ans.attempt_id = a.id
          JOIN questions q ON q.id = ans.question_id
@@ -219,7 +222,7 @@ export async function getTestForUser(
  *  stale      a NEWER save of this answer was already stored, so this late one was ignored
  *             (nothing is lost: the newer text is the one that counts)
  */
-export type SaveResult = "saved" | "not_found" | "finished" | "invalid" | "stale";
+export type SaveResult = "saved" | "not_found" | "finished" | "invalid" | "stale" | "locked";
 
 // The longest answer text (20,000 characters). Shared with the test page (lib/question-parts.ts): a multi-part long answer is
 // still ONE text ("▶ (a)" header lines + the answer per part), and each part's box is limited so the whole text fits.
@@ -256,6 +259,7 @@ export async function saveAnswer(
         SET answer_text = $4, save_seq = $5, updated_at = now()
        FROM mine, questions q
       WHERE ans.attempt_id = mine.id AND ans.question_id = $3 AND q.id = ans.question_id
+        AND ans.sent_at IS NULL
         AND ans.save_seq <= $5
         AND CASE q.type
               WHEN 'mcq' THEN
@@ -281,16 +285,59 @@ export async function saveAnswer(
   if (saved.length > 0) return "saved";
 
   // Nothing was saved: find out why, so the page can say the right thing.
-  const [attempt] = await query<{ status: AttemptStatus; newer: boolean }>(
+  const [attempt] = await query<{ status: AttemptStatus; newer: boolean; sent: boolean }>(
     `SELECT a.status,
-            EXISTS (SELECT 1 FROM answers ans WHERE ans.attempt_id = a.id AND ans.question_id = $3 AND ans.save_seq > $4) AS newer
+            EXISTS (SELECT 1 FROM answers ans WHERE ans.attempt_id = a.id AND ans.question_id = $3 AND ans.save_seq > $4) AS newer,
+            EXISTS (SELECT 1 FROM answers ans WHERE ans.attempt_id = a.id AND ans.question_id = $3 AND ans.sent_at IS NOT NULL) AS sent
        FROM attempts a WHERE a.id = $1 AND a.user_id = $2`,
     [attemptId, userId, questionId, seq],
   );
   if (!attempt) return "not_found";
   if (attempt.status !== "in_progress") return "finished";
+  if (attempt.sent) return "locked"; // already sent to the teacher: it can no longer be changed
   if (attempt.newer) return "stale";
   return "invalid";
+}
+
+// --- send one answer to the teacher while the test is still going ---------------------------
+
+/**
+ *  sent       the answer is now with the teacher (locked for the student)
+ *  already    it was sent before (nothing changes)
+ *  empty      there is nothing written / chosen yet, so there is nothing to send
+ *  finished   the test is already finished
+ *  not_found  no such test / question for this student
+ */
+export type SendResult = "sent" | "already" | "empty" | "finished" | "not_found";
+
+/**
+ * "Send to teacher" for ONE answer of the student's OWN unfinished test. The student's latest text must already be saved
+ * (the test page saves first). Only a real answer can be sent; once sent it is locked (saveAnswer refuses it) and the
+ * teacher can check it. Marks stay hidden from the student until the whole test is checked.
+ */
+export async function sendAnswer(userId: number, attemptId: number, questionId: number): Promise<SendResult> {
+  if (!teachersMarkEverything()) return "not_found"; // sending only exists while teachers check the tests
+  const [row] = await query<{ status: AttemptStatus; type: QuestionType; answer: string; sent: boolean }>(
+    `SELECT a.status, q.type, ans.answer_text AS answer, (ans.sent_at IS NOT NULL) AS sent
+       FROM attempts a
+       JOIN answers ans ON ans.attempt_id = a.id AND ans.question_id = $3
+       JOIN questions q ON q.id = ans.question_id
+      WHERE a.id = $1 AND a.user_id = $2`,
+    [attemptId, userId, questionId],
+  );
+  if (!row) return "not_found";
+  if (row.status !== "in_progress") return "finished";
+  if (row.sent) return "already";
+  if (!isAnswered(row.type, row.answer)) return "empty";
+  const done = await query(
+    `WITH mine AS (SELECT id FROM attempts WHERE id = $2 AND user_id = $1 AND status = 'in_progress' FOR SHARE)
+     UPDATE answers ans SET sent_at = now()
+       FROM mine
+      WHERE ans.attempt_id = mine.id AND ans.question_id = $3 AND ans.sent_at IS NULL
+      RETURNING ans.id`,
+    [userId, attemptId, questionId],
+  );
+  return done.length > 0 ? "sent" : "already";
 }
 
 // --- results, history, status ----------------------------------------------------------

@@ -56,7 +56,7 @@ describe("3a. BEFORE Finish: the test page", () => {
 
   it("the data loader hands the page only question text, options and her own answer (exact key list)", async () => {
     const data = await getTestForUser(attemptId, w.alice);
-    expect(Object.keys(data!.questions[0]).sort()).toEqual(["answer", "blankCount", "id", "imageUrl", "items", "maxMarks", "options", "text", "type"]);
+    expect(Object.keys(data!.questions[0]).sort()).toEqual(["answer", "blankCount", "id", "imageUrl", "items", "maxMarks", "options", "sent", "text", "type"]);
     // replacedCount = how many of HER OWN test's questions were replaced since she started (drives the "Start again" box).
     expect(Object.keys(data!.attempt).sort()).toEqual(["id", "level", "replacedCount", "status", "subject", "topic"]);
   });

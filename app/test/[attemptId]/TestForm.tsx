@@ -20,7 +20,7 @@
 //        slow request can never overwrite a newer answer.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { finishAttemptAction, saveAnswerAction } from "@/app/actions/attempts";
+import { finishAttemptAction, saveAnswerAction, sendAnswerAction } from "@/app/actions/attempts";
 import type { TestQuestion } from "@/lib/student/attempts";
 import {
   MAX_BLANK_CHARS,
@@ -160,6 +160,10 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
   const [answered, setAnswered] = useState(0);
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
+  // Answers already sent to the teacher (locked), and the one being sent right now.
+  const [sent, setSent] = useState<Set<number>>(() => new Set(questions.filter((q) => q.sent).map((q) => q.id)));
+  const [sendingId, setSendingId] = useState<number | null>(null);
+  const [sendError, setSendError] = useState<{ id: number; text: string } | null>(null);
 
   // Not React state: typing must not re-render the whole page.
   const latest = useRef<Record<number, string>>(Object.fromEntries(questions.map((q) => [q.id, q.answer])));
@@ -234,6 +238,10 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
           return false;
         }
         if (!result.ok) {
+          if (result.reason === "locked") {
+            dirty.current.delete(id); // already sent to the teacher: it cannot change, so there is nothing to save
+            continue;
+          }
           if (result.reason === "finished") {
             leaving.current = true; // already finished (e.g. in another tab): go to the results
             router.replace(`/test/${attemptId}/results`);
@@ -306,6 +314,34 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
     };
   }, []);
 
+  /** "Send to teacher" for one answer: save everything first, then lock this answer and hand it to the teacher. */
+  async function send(questionId: number) {
+    setSendingId(questionId);
+    setSendError(null);
+    try {
+      if (!(await flush())) {
+        setSendError({ id: questionId, text: "Your answers have not been saved yet. Wait until it says Saved, then try again." });
+        return;
+      }
+      const result = await sendAnswerAction(attemptId, questionId);
+      if (result.ok) {
+        setSent((prev) => new Set(prev).add(questionId));
+        return;
+      }
+      const text =
+        result.reason === "empty" ? "Write or choose an answer first, then send it."
+        : result.reason === "finished" ? "This test is already finished."
+        : result.reason === "login" ? "You have been logged out. Log in again in a new tab, then try again."
+        : result.reason === "rate_limited" ? "Too many requests. Please wait a moment and try again."
+        : "That answer could not be sent. Please try again.";
+      setSendError({ id: questionId, text });
+    } catch {
+      setSendError({ id: questionId, text: "Could not send because of a network problem. Your answer is saved. Please try again." });
+    } finally {
+      setSendingId(null);
+    }
+  }
+
   function askToFinish() {
     setAnswered(questions.filter((q) => isAnswered(q.type, latest.current[q.id] ?? "")).length);
     setFinishError(null);
@@ -343,8 +379,16 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
         {STATUS_TEXT[status]}
       </div>
 
+      {teacherChecks && (
+        <p className="muted">
+          When an answer is ready, press &quot;Send to teacher&quot; under it, so your teacher can check it while you carry on. A sent answer cannot be
+          changed. At the end, press &quot;Finish test&quot; to hand in the whole test.
+        </p>
+      )}
+
       {questions.map((q, i) => {
         const parts = partMode(q); // multi-part long question with one box per part (null = one big box)
+        const locked = sent.has(q.id); // already sent to the teacher: shown read-only
         return (
         <section className="card question" key={q.id}>
           <div className="q-head">
@@ -369,6 +413,7 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
                     autoComplete="off"
                     autoCapitalize="off"
                     spellCheck={false}
+                    disabled={locked}
                     aria-label={`Blank ${part.index + 1} of ${q.blankCount ?? 0}`}
                     onChange={() => {
                       const text = readStructured(q);
@@ -400,6 +445,7 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
                     data-qid={q.id}
                     value={index}
                     defaultChecked={q.answer === String(index)}
+                    disabled={locked}
                     onChange={() => changed(q.id, String(index), true)}
                   />
                   <span>{LETTERS[index]}. {option}</span>
@@ -435,6 +481,7 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
                             data-part={k}
                             value={index}
                             defaultChecked={chosen === index}
+                            disabled={locked}
                             aria-label={`Item ${k + 1}: choice ${LETTERS[index]}`}
                             onChange={() => {
                               const text = readStructured(q);
@@ -460,6 +507,7 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
               defaultValue={q.answer}
               maxLength={500}
               autoComplete="off"
+              disabled={locked}
               aria-label={`Your answer to question ${i + 1}`}
               placeholder="Type your answer"
               onChange={(e) => changed(q.id, e.target.value)}
@@ -486,6 +534,7 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
                         defaultValue={parts.initial[item.index]}
                         rows={rowsForMarks(item.marks)}
                         maxLength={parts.maxChars}
+                        disabled={locked}
                         aria-label={`Your answer to part ${item.label} of question ${i + 1}`}
                         placeholder={`Write your answer to ${item.label} here`}
                         onChange={() => {
@@ -507,10 +556,25 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
               defaultValue={q.answer}
               rows={8}
               maxLength={MAX_ANSWER_CHARS}
+              disabled={locked}
               aria-label={`Your answer to question ${i + 1}`}
               placeholder="Write your answer here"
               onChange={(e) => changed(q.id, e.target.value)}
             />
+          )}
+
+          {teacherChecks && (
+            // One button per question: sends THIS answer to the teacher now (locked afterwards). Marks stay hidden until the whole test is checked.
+            <div className="q-send">
+              {locked ? (
+                <p className="q-sent" role="status">✓ Sent to your teacher</p>
+              ) : (
+                <button type="button" className="btn btn-small btn-ghost" onClick={() => void send(q.id)} disabled={sendingId !== null || finishing}>
+                  {sendingId === q.id ? "Sending…" : `Send question ${i + 1} to teacher`}
+                </button>
+              )}
+              {sendError?.id === q.id && <p className="error" role="alert">{sendError.text}</p>}
+            </div>
           )}
         </section>
         );
@@ -530,6 +594,8 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
               <strong>After you finish you cannot change your answers.</strong>
               {teacherChecks && (
                 <>
+                  <br />
+                  {sent.size} of them {sent.size === 1 ? "is" : "are"} already sent to your teacher.
                   <br />
                   Your teacher will check the test. You will see your score when they have finished.
                 </>

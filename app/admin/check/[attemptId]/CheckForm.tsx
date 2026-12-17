@@ -27,7 +27,7 @@ function keepOnFailure(action: (prev: CheckState, data: FormData) => Promise<Che
 const draftKeeping = keepOnFailure(saveCheckDraftAction);
 const finishKeeping = keepOnFailure(finishCheckAction);
 
-export function CheckForm({ attemptId, children }: { attemptId: number; children: React.ReactNode }) {
+export function CheckForm({ attemptId, canFinish = true, children }: { attemptId: number; canFinish?: boolean; children: React.ReactNode }) {
   const [draft, saveDraft, saving] = useActionState(draftKeeping, initial);
   const [final, finish, finishing] = useActionState(finishKeeping, initial);
   const [last, setLast] = useState<"draft" | "finish">("draft");
@@ -75,9 +75,11 @@ export function CheckForm({ attemptId, children }: { attemptId: number; children
           <button type="submit" className="btn btn-ghost" disabled={busy}>
             {saving ? "Saving…" : "Save for later"}
           </button>
-          <button type="button" className="btn" disabled={busy} onClick={(event) => onFinish(event.currentTarget.form!)}>
-            {finishing ? "Sending…" : "Finish checking and send to student"}
-          </button>
+          {canFinish && (
+            <button type="button" className="btn" disabled={busy} onClick={(event) => onFinish(event.currentTarget.form!)}>
+              {finishing ? "Sending…" : "Finish checking and send to student"}
+            </button>
+          )}
         </div>
       </div>
     </form>

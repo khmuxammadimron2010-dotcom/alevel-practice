@@ -25,8 +25,14 @@ export function parseCheckId(value: unknown): number | null {
   return id >= 1 && id <= MAX_ID ? id : null;
 }
 
-// A finished test waiting for a teacher. ('marking' = one the AI worker had taken before it was switched off.)
-const WAITING_SQL = "a.status IN ('queued', 'marking')";
+// A test waiting for a teacher: a FINISHED one ('marking' = one the AI worker had taken before it was switched off), or a
+// test the student is still working on that has answers they sent ("Send to teacher") which nobody has marked yet.
+const WAITING_SQL = `(a.status IN ('queued', 'marking')
+  OR (a.status = 'in_progress' AND EXISTS (SELECT 1 FROM answers sa WHERE sa.attempt_id = a.id AND sa.sent_at IS NOT NULL AND sa.mark IS NULL)))`;
+
+// When it started waiting: finished time, or (unfinished test) the oldest sent answer still unmarked.
+const WAITING_SINCE_SQL = `coalesce(a.finished_at, a.queued_at,
+  (SELECT min(sa.sent_at) FROM answers sa WHERE sa.attempt_id = a.id AND sa.sent_at IS NOT NULL AND sa.mark IS NULL))`;
 
 // "The subject of attempt a has at least one approved teacher."
 const HAS_TEACHER_SQL = `EXISTS (SELECT 1 FROM teacher_subjects ts JOIN users t ON t.id = ts.teacher_id
@@ -60,7 +66,7 @@ export type CheckingSummary = {
 /** The numbers for the dashboards. One query. */
 export async function getCheckingSummary(viewerId: number): Promise<CheckingSummary> {
   const rows = await query<{ subject: string; waiting: number; oldest: Date | null; hasTeacher: boolean }>(
-    `SELECT s.name AS subject, count(*)::int AS waiting, min(coalesce(a.finished_at, a.queued_at)) AS oldest,
+    `SELECT s.name AS subject, count(*)::int AS waiting, min(${WAITING_SINCE_SQL}) AS oldest,
             ${HAS_TEACHER_SQL} AS "hasTeacher"
        FROM attempts a
        JOIN subjects s ON s.id = a.subject_id
@@ -88,7 +94,8 @@ export type CheckListRow = {
   subject: string;
   topic: string | null;
   level: string | null;
-  finishedAt: Date | null;
+  finishedAt: Date | null; // for a test still in progress: when its oldest unmarked sent answer was sent
+  inProgress: boolean; // the student has not finished yet; only the answers they sent can be checked now
 };
 
 /**
@@ -105,14 +112,14 @@ export async function listTestsToCheck(viewer: CheckViewer, options: { all: bool
   const found = await query<CheckListRow & { total: number }>(
     `SELECT a.id AS "attemptId", u.id AS "studentId", u.name AS "studentName", u.avatar_version AS "studentAvatarVersion",
             c.name AS "className", s.name AS subject, t.name AS topic, a.level,
-            coalesce(a.finished_at, a.queued_at) AS "finishedAt", (count(*) OVER ())::int AS total
+            ${WAITING_SINCE_SQL} AS "finishedAt", (a.status = 'in_progress') AS "inProgress", (count(*) OVER ())::int AS total
        FROM attempts a
        JOIN users u ON u.id = a.user_id
        LEFT JOIN classes c ON c.id = u.class_id
        JOIN subjects s ON s.id = a.subject_id
        LEFT JOIN topics t ON t.id = a.topic_id
       WHERE ${where}
-      ORDER BY coalesce(a.finished_at, a.queued_at) ASC NULLS LAST, a.id ASC
+      ORDER BY ${WAITING_SINCE_SQL} ASC NULLS LAST, a.id ASC
       LIMIT ${CHECK_PAGE_SIZE} OFFSET ${(page - 1) * CHECK_PAGE_SIZE}`,
     [viewer.id],
   );
@@ -127,6 +134,7 @@ export type CheckAccess = {
   finishedAt: Date | null;
   checkedByName: string | null;
   checkedAt: Date | null;
+  inProgress: boolean; // the student is still working: only the sent answers can be marked, and the test cannot be finished yet
 };
 
 /**
@@ -139,12 +147,20 @@ export async function getCheckAccess(viewerId: number, attemptId: number): Promi
     `SELECT a.status, a.finished_at AS "finishedAt", cb.name AS "checkedByName", a.checked_at AS "checkedAt"
        FROM attempts a
        LEFT JOIN users cb ON cb.id = a.checked_by
-      WHERE a.id = $1 AND a.status <> 'in_progress' AND ${mayCheckSql("$2")}`,
+      WHERE a.id = $1
+        AND (a.status <> 'in_progress' OR EXISTS (SELECT 1 FROM answers sa WHERE sa.attempt_id = a.id AND sa.sent_at IS NOT NULL))
+        AND ${mayCheckSql("$2")}`,
     [attemptId, viewerId],
   );
   const row = rows[0];
   if (!row) return null;
-  return { state: row.status === "done" ? "done" : "waiting", finishedAt: row.finishedAt, checkedByName: row.checkedByName, checkedAt: row.checkedAt };
+  return {
+    state: row.status === "done" ? "done" : "waiting",
+    finishedAt: row.finishedAt,
+    checkedByName: row.checkedByName,
+    checkedAt: row.checkedAt,
+    inProgress: row.status === "in_progress",
+  };
 }
 
 /**
@@ -211,14 +227,23 @@ export async function saveCheck(input: { viewerId: number; attemptId: number; fi
     if (!attempt) return notFound;
     // A separate statement AFTER the lock, so it sees the newest assignments and approval.
     const allowed = await client.query(`SELECT 1 FROM attempts a WHERE a.id = $1 AND ${mayCheckSql("$2")}`, [input.attemptId, input.viewerId]);
-    if (allowed.rows.length === 0 || attempt.status === "in_progress") return notFound;
+    const inProgress = attempt.status === "in_progress";
+    if (allowed.rows.length === 0) return notFound;
+    if (inProgress) {
+      // The student is still working: only answers they SENT can be marked, and the test cannot be finished yet.
+      const anySent = await client.query("SELECT 1 FROM answers WHERE attempt_id = $1 AND sent_at IS NOT NULL LIMIT 1", [input.attemptId]);
+      if (anySent.rows.length === 0) return notFound;
+      if (input.finish) {
+        return { ok: false, reason: "invalid", error: "The student has not finished the test yet. You can save the marks for the answers they sent; finish checking after they hand in the test. Nothing was saved." };
+      }
+    }
     if (attempt.status === "done") {
       const who = attempt.checked_by === input.viewerId ? "you" : "someone else";
       return { ok: false, reason: "already_checked", error: `This test has already been checked by ${who}. Nothing was changed.` };
     }
 
-    const answers = await client.query<AnswerRow>(
-      `SELECT ans.id, ans.mark, ans.feedback, ans.marked_by, ans.overridden_at, q.max_marks
+    const answers = await client.query<AnswerRow & { sent: boolean }>(
+      `SELECT ans.id, ans.mark, ans.feedback, ans.marked_by, ans.overridden_at, q.max_marks, (ans.sent_at IS NOT NULL) AS sent
          FROM answers ans JOIN questions q ON q.id = ans.question_id
         WHERE ans.attempt_id = $1
         ORDER BY q.id`, // the same order as the page, so "Question 3" means the same on both
@@ -230,6 +255,7 @@ export async function saveCheck(input: { viewerId: number; attemptId: number; fi
     const changes: Change[] = [];
     answers.rows.forEach((row, index) => {
       const number = index + 1;
+      if (inProgress && !row.sent) return; // not sent yet: the teacher cannot see or change it
       const sent = input.entry(row.id);
 
       let mark = row.mark;

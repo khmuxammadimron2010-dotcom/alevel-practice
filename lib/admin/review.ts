@@ -107,6 +107,7 @@ export type ReviewAnswer = {
   overriddenBy: { id: number; role: "student" | "teacher" | "admin"; avatarVersion: number | string | null } | null; // for the avatar
   reviewedAt: Date | null; // "reviewed, AI mark kept"
   reviewedByName: string | null;
+  sent?: boolean; // the student sent this answer to the teacher while still working
   // The OFFICIAL marking scheme: teacher only.
   scheme: {
     points: string[] | null;
@@ -140,7 +141,7 @@ export async function getAttemptForReview(attemptId: number): Promise<{ attempt:
     feedback: string | null; markedBy: ReviewAnswer["markedBy"]; needsReview: boolean; reviewReason: string | null;
     originalMark: number | null; originalFeedback: string | null; originalMarkedBy: ReviewAnswer["originalMarkedBy"];
     overriddenAt: Date | null; overriddenByName: string | null; overriddenById: number | null; overriddenByRole: "student" | "teacher" | "admin" | null; overriddenByAvatar: number | string | null;
-    reviewedAt: Date | null; reviewedByName: string | null;
+    reviewedAt: Date | null; reviewedByName: string | null; sent: boolean;
     points: string[] | null; correctOption: number | null; acceptedAnswers: string[] | null; hasSchemeImage: boolean | null;
   }>(
     `SELECT ans.id AS "answerId", q.id AS "questionId", q.type, q.text, q.options, q.items, q.blank_count AS "blankCount", q.max_marks AS "maxMarks",
@@ -149,7 +150,7 @@ export async function getAttemptForReview(attemptId: number): Promise<{ attempt:
             ans.original_mark AS "originalMark", ans.original_feedback AS "originalFeedback",
             ans.original_marked_by AS "originalMarkedBy", ans.overridden_at AS "overriddenAt", ob.name AS "overriddenByName", ob.id AS "overriddenById", ob.role AS "overriddenByRole", ob.avatar_version AS "overriddenByAvatar", ans.reviewed_at AS "reviewedAt", rb.name AS "reviewedByName",
             m.points, m.correct_option AS "correctOption", m.accepted_answers AS "acceptedAnswers", m.blanks, m.pairs,
-            (m.image IS NOT NULL) AS "hasSchemeImage"
+            (m.image IS NOT NULL) AS "hasSchemeImage", (ans.sent_at IS NOT NULL) AS sent
        FROM answers ans
        JOIN questions q ON q.id = ans.question_id
        LEFT JOIN mark_schemes m ON m.question_id = q.id
@@ -187,6 +188,7 @@ export async function getAttemptForReview(attemptId: number): Promise<{ attempt:
     overriddenBy: r.overriddenById !== null && r.overriddenByRole !== null ? { id: r.overriddenById, role: r.overriddenByRole, avatarVersion: r.overriddenByAvatar } : null,
     reviewedAt: r.reviewedAt,
     reviewedByName: r.reviewedByName,
+    sent: r.sent,
     scheme: {
       points: r.points,
       // For a multiple-choice question show the correct option's TEXT.

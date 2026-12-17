@@ -86,7 +86,7 @@ export default async function CheckListPage({ searchParams }: { searchParams: Pr
           ) : (
             <table className="table">
               <thead>
-                <tr><th>Open</th><th>Student</th><th>Class</th><th>Subject</th><th>Topic</th><th>Level</th><th>Finished</th></tr>
+                <tr><th>Open</th><th>Student</th><th>Class</th><th>Subject</th><th>Topic</th><th>Level</th><th>Finished / sent</th></tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
@@ -103,7 +103,10 @@ export default async function CheckListPage({ searchParams }: { searchParams: Pr
                     <td>{r.subject}</td>
                     <td>{r.topic ?? <span className="muted">all topics</span>}</td>
                     <td>{r.level ?? "AS + A2"}</td>
-                    <td>{r.finishedAt ? formatDateTime(r.finishedAt) : <span className="muted">–</span>}</td>
+                    <td>
+                      {r.inProgress ? <span className="muted">Still working · answers sent </span> : null}
+                      {r.finishedAt ? formatDateTime(r.finishedAt) : <span className="muted">–</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

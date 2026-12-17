@@ -230,7 +230,7 @@ describe("a student working on picture questions", () => {
     const test = await getTestForUser(started.attemptId, studentId);
     expect(test?.questions).toHaveLength(2);
     for (const question of test?.questions ?? []) {
-      expect(Object.keys(question).sort()).toEqual(["answer", "blankCount", "id", "imageUrl", "items", "maxMarks", "options", "text", "type"]);
+      expect(Object.keys(question).sort()).toEqual(["answer", "blankCount", "id", "imageUrl", "items", "maxMarks", "options", "sent", "text", "type"]);
       expect(question.type).toBe("long");
       expect(question.imageUrl).toMatch(/^\/api\/question-images\/\d+\?v=/);
     }

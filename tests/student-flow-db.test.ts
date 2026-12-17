@@ -495,7 +495,7 @@ describe("the marking scheme never reaches the student", () => {
     if (!r.ok) throw new Error("no attempt");
     const test = await getTestForUser(r.attemptId, s);
     for (const q of test?.questions ?? []) {
-      expect(Object.keys(q).sort()).toEqual(["answer", "blankCount", "id", "imageUrl", "items", "maxMarks", "options", "text", "type"]);
+      expect(Object.keys(q).sort()).toEqual(["answer", "blankCount", "id", "imageUrl", "items", "maxMarks", "options", "sent", "text", "type"]);
     }
   });
 });
