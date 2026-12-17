@@ -59,6 +59,7 @@
   --bg-glow: rgba(98, 54, 151, 0.11); /* the soft violet light at the top of the page */
   --bg-glow-2: rgba(128, 88, 179, 0.08);
   --shimmer: rgba(255, 255, 255, 0.65); /* the light band that sweeps over loading placeholders */
+  --snow: #b49be6; /* the falling snowflakes behind the page (a pale violet so they show on the light page) */
 
   /* meaning: red for errors / wrong answers, green for correct answers (only there) */
   --danger: #b42318;
@@ -134,6 +135,7 @@
   --bg-glow: rgba(124, 77, 201, 0.26);
   --bg-glow-2: rgba(155, 122, 224, 0.14);
   --shimmer: rgba(169, 138, 240, 0.16);
+  --snow: #e9e0fb;
 
   --danger: #ff9a91;
   --danger-bg: #3d1823;
@@ -160,7 +162,16 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--bg); scrollbar-color: var(--accent) var(--surface-soft); }
+/* The page colour and the soft violet light at the top live on <html> (not <body>), so the snow layer (.snow, z-index -1)
+   can sit BEHIND the page content but above this colour: a body background would be painted over it. */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  background-color: var(--bg);
+  background-image: radial-gradient(60rem 26rem at 8% -8rem, var(--bg-glow), transparent 72%), radial-gradient(46rem 22rem at 100% -4rem, var(--bg-glow-2), transparent 70%);
+  background-repeat: no-repeat;
+  scrollbar-color: var(--accent) var(--surface-soft);
+}
 
 /* The body is a column so the footer always sits at the bottom, even on a short page. A soft violet light (two
    gradients, colours from variables) sits at the top of the page; the plain --bg colour fills the rest. */
@@ -170,9 +181,7 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background-color: var(--bg);
-  background-image: radial-gradient(60rem 26rem at 8% -8rem, var(--bg-glow), transparent 72%), radial-gradient(46rem 22rem at 100% -4rem, var(--bg-glow-2), transparent 70%);
-  background-repeat: no-repeat;
+  background: transparent; /* the colour is on <html>, see above */
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 1rem;
@@ -1181,14 +1190,14 @@ textarea.qt-part-answer { min-height: calc(4 * 2rem + 1rem); } /* at least four 
 :root[data-bg="photo"] body::after,
 :root[data-bg^="gradient-"] body::after { content: ""; position: fixed; inset: 0; pointer-events: none; }
 :root[data-bg="photo"] body::before,
-:root[data-bg^="gradient-"] body::before { z-index: -2; background-position: center; background-size: cover; background-repeat: no-repeat; }
+:root[data-bg^="gradient-"] body::before { z-index: -3; background-position: center; background-size: cover; background-repeat: no-repeat; }
 /* the ONE place a filter is allowed: a soft blur of the background photo (never on a picture, a question or the logo) */
 :root[data-bg="photo"] body::before { background-image: var(--site-bg-image); filter: blur(var(--bg-blur)); transform: scale(1.05); }
 :root[data-bg="gradient-dawn"] body::before { background-image: linear-gradient(165deg, var(--grad-dawn-a), var(--grad-dawn-b) 70%); }
 :root[data-bg="gradient-dusk"] body::before { background-image: linear-gradient(200deg, var(--grad-dusk-a) 20%, var(--grad-dusk-b)); }
 :root[data-bg="gradient-lilac"] body::before { background-image: radial-gradient(80rem 40rem at 15% 0, var(--grad-lilac-a), var(--grad-lilac-b) 75%); }
 :root[data-bg="photo"] body::after,
-:root[data-bg^="gradient-"] body::after { z-index: -1; background: var(--veil-color); opacity: calc(var(--veil) / 100); }
+:root[data-bg^="gradient-"] body::after { z-index: -2; background: var(--veil-color); opacity: calc(var(--veil) / 100); }
 /* phones get the smaller copy of the photo */
 @media (max-width: 760px) {
   :root[data-bg="photo"] body::before { background-image: var(--site-bg-image-small); }
@@ -1209,6 +1218,36 @@ textarea.qt-part-answer { min-height: calc(4 * 2rem + 1rem); } /* at least four 
 :root[data-motion="off"]::view-transition-group(*), :root[data-motion="off"]::view-transition-old(*), :root[data-motion="off"]::view-transition-new(*) { animation: none !important; }
 :root[data-motion="off"] { scroll-behavior: auto; }
 :root[data-motion="off"] .btn:hover, :root[data-motion="off"] .card:hover, :root[data-motion="off"] .theme-toggle:hover { transform: none; }
+/* ---------- snow behind the page (CSS only) ----------
+   One fixed layer at z-index -1: above the page colour / background photo / veil, BELOW all content. Cards, tables, questions
+   and charts have solid backgrounds, so flakes only show on the bare page between them and never fall on a box. Two tiled
+   layers (small + fast, large + slow) move by exactly one tile per loop, so the loop has no jump. Only transform animates.
+   Shown only when the motion setting is Normal or Max and the visitor has not asked for reduced motion; not on paper. */
+@keyframes snow-fall-a { from { transform: translateY(0); } to { transform: translateY(250px); } }
+@keyframes snow-fall-b { from { transform: translateY(0); } to { transform: translateY(380px); } }
+.snow { display: none; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.snow::before, .snow::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; background-repeat: repeat; }
+.snow::before {
+  top: -250px; opacity: 0.75; background-size: 250px 250px; animation: snow-fall-a 9s linear infinite;
+  background-image:
+    radial-gradient(circle at 30px 40px, var(--snow) 0 2px, transparent 3px), radial-gradient(circle at 90px 180px, var(--snow) 0 3px, transparent 4px),
+    radial-gradient(circle at 150px 90px, var(--snow) 0 2px, transparent 3px), radial-gradient(circle at 200px 220px, var(--snow) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 230px 60px, var(--snow) 0 3px, transparent 4px), radial-gradient(circle at 60px 120px, var(--snow) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 120px 20px, var(--snow) 0 1.5px, transparent 2.5px);
+}
+.snow::after {
+  top: -380px; opacity: 0.55; background-size: 380px 380px; animation: snow-fall-b 17s linear infinite;
+  background-image:
+    radial-gradient(circle at 50px 70px, var(--snow) 0 4px, transparent 5.5px), radial-gradient(circle at 160px 200px, var(--snow) 0 5px, transparent 6.5px),
+    radial-gradient(circle at 290px 120px, var(--snow) 0 4px, transparent 5.5px), radial-gradient(circle at 340px 310px, var(--snow) 0 5px, transparent 6.5px),
+    radial-gradient(circle at 230px 30px, var(--snow) 0 3px, transparent 4.5px), radial-gradient(circle at 100px 330px, var(--snow) 0 3px, transparent 4.5px),
+    radial-gradient(circle at 20px 230px, var(--snow) 0 3.5px, transparent 5px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]):not([data-motion="off"]) .snow { display: block; }
+}
+@media (max-width: 760px) { .snow::after { display: none; } } /* a phone gets just the small flakes */
+@media print { .snow { display: none !important; } }
 /* "max": the full show. Same rules as everywhere: CSS only, only transform / opacity / stroke dashes, colours from variables.
    Anyone whose device asks for reduced motion still gets none (the !important rule near the top wins over everything here). */
 @keyframes max-rise { 0% { opacity: 0; transform: translateY(32px) scale(0.95); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
