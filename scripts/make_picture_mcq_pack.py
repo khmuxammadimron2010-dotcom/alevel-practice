@@ -234,10 +234,15 @@ def collect_questions(doc, overlays: set[int], header: float, footer_gap: float,
         labels = find_labels(page, page_no, problems)
         boxes = content_images(page, overlays, header, footer_gap)
         page_w, page_h = page.rect.width, page.rect.height
+        line_tops = [bbox[1] for _t, bbox in text_lines(page)]
         bottom_limit = page_h - footer_gap
 
         def add_segment(q: Question, band_boxes, top_limit: float, bottom: float) -> None:
             x0, y0, x1, y1 = union(band_boxes)
+            # never let the margin run into the text just below the picture (a page number, the next label)
+            below = [ty for ty in line_tops if ty >= y1 - 0.5]
+            if below:
+                bottom = min(bottom, min(below) - 0.5)
             rect = (max(0.0, x0 - pad), max(top_limit, y0 - pad), min(page_w, x1 + pad), min(bottom, y1 + pad))
             if rect[2] - rect[0] > 5 and rect[3] - rect[1] > 5:
                 q.segments.append(Segment(page_no, rect))
@@ -246,11 +251,11 @@ def collect_questions(doc, overlays: set[int], header: float, footer_gap: float,
         before = [b for b in boxes if first_y is None or b[3] <= first_y + 1]
         if before:
             if open_q is not None:  # the rest of the question that began on the previous page
-                add_segment(open_q, before, header, (first_y - 0.5) if first_y is not None else bottom_limit)
+                add_segment(open_q, before, header, (first_y - 0.5) if first_y is not None else page_h)
             elif questions:  # pictures after the first question but with no question to belong to
                 problems.append(f"page {page_no + 1}: a picture with no question label above it was ignored")
         for i, lab in enumerate(labels):
-            nxt_y = labels[i + 1].y0 if i + 1 < len(labels) else bottom_limit
+            nxt_y = labels[i + 1].y0 if i + 1 < len(labels) else page_h  # the last picture of a page may run lower than the footer line
             band = [b for b in boxes if b[1] >= lab.y1 - 1 and b[3] <= nxt_y + 1]
             q = Question(lab)
             questions.append(q)
