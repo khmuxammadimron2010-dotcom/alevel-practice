@@ -5,7 +5,8 @@
 import { redirect } from "next/navigation";
 import { getActiveUser, requireStudent } from "@/lib/auth";
 import { LIMITS, consumeRateLimit } from "@/lib/rate-limit";
-import { restartAttemptWithNewQuestions, saveAnswer, sendAnswer, startOrResumeAttempt, type Level } from "@/lib/student/attempts";
+import { getTopicIntro } from "@/lib/student/topic-intro";
+import { addMoreQuestions, restartAttemptWithNewQuestions, saveAnswer, sendAnswer, startOrResumeAttempt, type Level } from "@/lib/student/attempts";
 import { finishAttempt } from "@/lib/marking/finish";
 
 /** Start a test (or resume the unfinished one). Used as a plain form action: works without JavaScript. */
@@ -19,9 +20,24 @@ export async function startTestAction(formData: FormData): Promise<void> {
   if (!Number.isInteger(topicId) || topicId < 1) redirect("/dashboard");
   const back = Number.isInteger(subjectId) && subjectId > 0 ? `/subjects/${subjectId}` : "/dashboard";
 
+  // A topic with an explanation shows it first (not when the student carries on with an unfinished test).
+  if (String(formData.get("seen") ?? "") !== "1") {
+    const info = await getTopicIntro(topicId, user.id);
+    if (info?.intro && !info.hasOpenTest) redirect(`/subjects/${info.subjectId}/intro/${topicId}?level=${level ?? "both"}`);
+  }
+
   const result = await startOrResumeAttempt(user.id, topicId, level);
   if (!result.ok) redirect(`${back}?notice=${result.reason ?? "empty"}`);
   redirect(`/test/${result.attemptId}${result.resumed ? "?resumed=1" : ""}`);
+}
+
+/** "Add the next questions" (medium, then harder) to the student's OWN unfinished test. */
+export async function addMoreQuestionsAction(formData: FormData): Promise<void> {
+  const user = await requireStudent();
+  const attemptId = Number(formData.get("attempt_id"));
+  if (!Number.isInteger(attemptId) || attemptId < 1 || attemptId > 2_147_483_647) redirect("/dashboard");
+  await addMoreQuestions(user.id, attemptId);
+  redirect(`/test/${attemptId}?more=1`);
 }
 
 /**

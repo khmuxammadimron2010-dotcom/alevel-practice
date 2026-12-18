@@ -9,7 +9,7 @@ export type SubjectSummary = {
   id: number;
   name: string;
   questions: number; // total questions in the subject
-  topics: { id: number; name: string; questions: number }[];
+  topics: { id: number; name: string; questions: number; intro: string }[];
 };
 
 /** Every subject, A-Z. Fills the Subject dropdowns. */
@@ -25,8 +25,8 @@ export async function getSubject(id: number): Promise<SubjectOption | null> {
 
 /** Subjects with their topics and question counts: ONE query, grouped here. */
 export async function listSubjectsWithTopics(): Promise<SubjectSummary[]> {
-  const rows = await query<{ subjectId: number; subject: string; topicId: number | null; topic: string | null; questions: number }>(
-    `SELECT s.id AS "subjectId", s.name AS subject, t.id AS "topicId", t.name AS topic, count(q.id)::int AS questions
+  const rows = await query<{ subjectId: number; subject: string; topicId: number | null; topic: string | null; intro: string | null; questions: number }>(
+    `SELECT s.id AS "subjectId", s.name AS subject, t.id AS "topicId", t.name AS topic, t.intro, count(q.id)::int AS questions
        FROM subjects s
        LEFT JOIN topics t ON t.subject_id = s.id
        LEFT JOIN questions q ON q.topic_id = t.id
@@ -41,7 +41,7 @@ export async function listSubjectsWithTopics(): Promise<SubjectSummary[]> {
       subjects.push(subject);
     }
     if (r.topicId !== null && r.topic !== null) {
-      subject.topics.push({ id: r.topicId, name: r.topic, questions: r.questions });
+      subject.topics.push({ id: r.topicId, name: r.topic, questions: r.questions, intro: r.intro ?? "" });
       subject.questions += r.questions;
     }
   }
@@ -70,4 +70,11 @@ export async function renameSubject(id: number, name: string): Promise<string | 
     if (isUniqueViolation(err)) return DUPLICATE(name);
     throw err;
   }
+}
+
+/** Save a topic's explanation (blank = none). Plain text, at most 4,000 characters. Returns false when the topic does not exist. */
+export async function saveTopicIntro(topicId: number, intro: string): Promise<boolean> {
+  const text = intro.replace(/\r\n/g, "\n").trim().slice(0, 4000);
+  const rows = await query<{ id: number }>(`UPDATE topics SET intro = NULLIF($2, '') WHERE id = $1 RETURNING id`, [topicId, text]);
+  return rows.length > 0;
 }

@@ -88,10 +88,14 @@ export async function startOrResumeAttempt(userId: number, topicId: number, leve
     const created = await query<{ id: number }>(
       `WITH new_attempt AS (
          INSERT INTO attempts (user_id, subject_id, topic_id, level) VALUES ($1, $2, $3, $4::text) RETURNING id
+       ), pool AS (
+         SELECT q.id, COALESCE(q.difficulty, CASE WHEN q.type <> 'long' THEN 1 WHEN q.max_marks <= 2 THEN 1 WHEN q.max_marks <= 4 THEN 2 ELSE 3 END) AS tier
+           FROM questions q
+          WHERE q.topic_id = $3 AND ($4::text IS NULL OR q.level = $4::text) AND q.type = ANY($5::text[]) AND q.retired_at IS NULL
        ), new_answers AS (
          INSERT INTO answers (attempt_id, question_id)
-         SELECT na.id, q.id FROM new_attempt na, questions q
-          WHERE q.topic_id = $3 AND ($4::text IS NULL OR q.level = $4::text) AND q.type = ANY($5::text[]) AND q.retired_at IS NULL
+         SELECT na.id, p.id FROM new_attempt na, pool p
+          WHERE p.tier = (SELECT min(tier) FROM pool)
        )
        SELECT id FROM new_attempt`,
       [userId, topic.subject_id, topicId, level, STUDENT_UI_TYPES],
@@ -105,6 +109,31 @@ export async function startOrResumeAttempt(userId: number, topicId: number, leve
     }
     throw err;
   }
+}
+
+/**
+ * "Add the next questions": adds the next difficulty step (medium, then harder) of the SAME topic and level to the
+ * student's OWN unfinished test. Nothing else changes; answers already typed stay. Returns how many were added.
+ */
+export async function addMoreQuestions(userId: number, attemptId: number): Promise<number> {
+  const rows = await query<{ n: number }>(
+    `WITH att AS (
+       SELECT id, topic_id, level FROM attempts WHERE id = $1 AND user_id = $2 AND status = 'in_progress' FOR UPDATE
+     ), pool AS (
+       SELECT q.id, COALESCE(q.difficulty, CASE WHEN q.type <> 'long' THEN 1 WHEN q.max_marks <= 2 THEN 1 WHEN q.max_marks <= 4 THEN 2 ELSE 3 END) AS tier
+         FROM att, questions q
+        WHERE q.topic_id = att.topic_id AND (att.level IS NULL OR q.level = att.level) AND q.type = ANY($3::text[]) AND q.retired_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM answers an WHERE an.attempt_id = att.id AND an.question_id = q.id)
+     ), ins AS (
+       INSERT INTO answers (attempt_id, question_id)
+       SELECT att.id, p.id FROM att, pool p WHERE p.tier = (SELECT min(tier) FROM pool)
+       ON CONFLICT DO NOTHING
+       RETURNING 1
+     )
+     SELECT count(*)::int AS n FROM ins`,
+    [attemptId, userId, STUDENT_UI_TYPES],
+  );
+  return rows[0]?.n ?? 0;
 }
 
 // --- start again with the new questions ----------------------------------------------
@@ -173,6 +202,7 @@ export type AttemptInfo = {
   subject: string;
   topic: string | null;
   level: string | null;
+  nextTier: number | null; // 2 or 3 when there are more (harder) questions the student can still add, else null
   replacedCount: number; // how many of this test's questions have been retired (replaced) since it was started
 };
 
@@ -189,13 +219,17 @@ export async function getTestForUser(
   const [attempts, questions] = await Promise.all([
     query<AttemptInfo>(
       `SELECT a.id, a.status, s.name AS subject, t.name AS topic, a.level,
+              (SELECT min(COALESCE(q.difficulty, CASE WHEN q.type <> 'long' THEN 1 WHEN q.max_marks <= 2 THEN 1 WHEN q.max_marks <= 4 THEN 2 ELSE 3 END))
+                 FROM questions q
+                WHERE q.topic_id = a.topic_id AND (a.level IS NULL OR q.level = a.level) AND q.type = ANY($3::text[]) AND q.retired_at IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM answers an2 WHERE an2.attempt_id = a.id AND an2.question_id = q.id))::int AS "nextTier",
               (SELECT count(*) FROM answers an JOIN questions q ON q.id = an.question_id
                 WHERE an.attempt_id = a.id AND q.retired_at IS NOT NULL)::int AS "replacedCount"
          FROM attempts a
          JOIN subjects s ON s.id = a.subject_id
          LEFT JOIN topics t ON t.id = a.topic_id
         WHERE a.id = $1 AND a.user_id = $2`,
-      [attemptId, userId],
+      [attemptId, userId, STUDENT_UI_TYPES],
     ),
     query<TestQuestion>(
       `SELECT q.id, q.type, q.text, q.options, q.items, q.blank_count AS "blankCount", q.max_marks AS "maxMarks",

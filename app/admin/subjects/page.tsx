@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { listSubjectsWithTopics } from "@/lib/admin/subjects";
-import { AddSubjectForm, SubjectNameForm } from "./SubjectForms";
+import { AddSubjectForm, SubjectNameForm, TopicIntroForm } from "./SubjectForms";
 
 // Admin: the subjects questions belong to. Topics are created automatically when
 // questions are uploaded or added, so they are only listed here.
@@ -36,10 +36,19 @@ export default async function SubjectsPage() {
             </p>
             {s.topics.length > 0 && (
               <table className="table">
-                <thead><tr><th>Topic</th><th>Questions</th></tr></thead>
+                <thead><tr><th>Topic</th><th>Questions</th><th>Explanation</th></tr></thead>
                 <tbody>
                   {s.topics.map((t) => (
-                    <tr key={t.id}><td>{t.name}</td><td>{t.questions}</td></tr>
+                    <tr key={t.id}>
+                      <td>{t.name}</td>
+                      <td>{t.questions}</td>
+                      <td>
+                        <details>
+                          <summary>{t.intro ? "Edit" : "Add"}</summary>
+                          <TopicIntroForm topicId={t.id} name={t.name} intro={t.intro} />
+                        </details>
+                      </td>
+                    </tr>
                   ))}
                 </tbody>
               </table>

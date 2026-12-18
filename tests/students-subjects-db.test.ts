@@ -67,8 +67,8 @@ describe("subjects", () => {
     const phys = summary.find((s) => s.name === "Physics")!;
     expect(phys.questions).toBe(6);
     expect(phys.topics).toEqual([
-      { id: expect.any(Number), name: "Forces", questions: 3 },
-      { id: expect.any(Number), name: "Motion", questions: 3 },
+      { id: expect.any(Number), name: "Forces", questions: 3, intro: "" },
+      { id: expect.any(Number), name: "Motion", questions: 3, intro: "" },
     ]);
   });
 });

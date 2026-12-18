@@ -26,6 +26,10 @@ export async function createMemoryDbModule() {
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
     await db.exec(fs.readFileSync(path.join(dir, file), "utf8"));
   }
+  // Older tests build tests of mixed questions and expect ALL of them in the test. In the real app questions start in the
+  // easy step and the student adds the rest, so here a question WITHOUT an explicit difficulty counts as easy (NULL given
+  // on purpose still means "worked out from type and marks": tests/topic-intro-difficulty-db.test.ts).
+  await db.exec("ALTER TABLE questions ALTER COLUMN difficulty SET DEFAULT 1");
 
   // PGlite has ONE connection, but real Postgres gives every request its own. To behave the same
   // when a test fires two requests at once, a transaction takes a turn: other queries wait until it

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
-import { restartTestAction } from "@/app/actions/attempts";
+import { addMoreQuestionsAction, restartTestAction } from "@/app/actions/attempts";
 import { getTestForUser } from "@/lib/student/attempts";
 import { teachersMarkEverything } from "@/lib/teacher-checking";
 import { TestForm } from "./TestForm";
@@ -53,6 +53,13 @@ export default async function TestPage({
             <button type="submit">Start again with the new questions</button>
           </form>
         </div>
+      )}
+      {attempt.nextTier !== null && (
+        <form action={addMoreQuestionsAction} className="card section">
+          <input type="hidden" name="attempt_id" value={attempt.id} />
+          <p className="muted">Finished these? You can add the next {attempt.nextTier === 2 ? "medium" : "harder"} questions to this test.</p>
+          <button type="submit" className="btn btn-small btn-ghost">Add {attempt.nextTier === 2 ? "medium" : "harder"} questions</button>
+        </form>
       )}
       <div className="test-guarded">
         <TestGuard />
