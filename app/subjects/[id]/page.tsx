@@ -4,6 +4,7 @@ import { requireStudent } from "@/lib/auth";
 import { getSubjectWithTopics } from "@/lib/student/catalog";
 import { startTestAction } from "@/app/actions/attempts";
 import { SubjectTile } from "@/components/SubjectTile";
+import { paperOf, parsePaperFilter, sortTopics } from "@/lib/student/topic-order";
 
 // Student: the topics of one subject, how many questions each has, and a Start button.
 // Each row is a plain form: it works without JavaScript.
@@ -12,12 +13,16 @@ export default async function SubjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; paper?: string }>;
 }) {
   await requireStudent();
   const subject = await getSubjectWithTopics(Number((await params).id));
   if (!subject) notFound();
-  const { notice } = await searchParams;
+  const { notice, paper } = await searchParams;
+  // Paper 1 / Paper 2 filter (shown only when the subject has both) and a natural order: 1, 2, 3 ... 10, 11 (not 1, 10, 11, 2).
+  const papers = new Set(subject.topics.map((t) => paperOf(t.name)));
+  const filter = papers.size > 1 ? parsePaperFilter(paper) : null;
+  const topics = sortTopics(subject.topics).filter((t) => filter === null || paperOf(t.name) === filter);
 
   return (
     <div className="stu-page">
@@ -48,8 +53,15 @@ export default async function SubjectPage({
               Pick a level, then press Start. If you already have an unfinished test for the same topic and level,
               you will carry on with it.
             </p>
+            {papers.size > 1 && (
+              <nav className="toolbar" aria-label="Choose a paper">
+                <Link href={`/subjects/${subject.id}`} className={filter === null ? "btn btn-small" : "btn btn-small btn-ghost"}>All papers</Link>
+                <Link href={`/subjects/${subject.id}?paper=1`} className={filter === 1 ? "btn btn-small" : "btn btn-small btn-ghost"}>Paper 1</Link>
+                <Link href={`/subjects/${subject.id}?paper=2`} className={filter === 2 ? "btn btn-small" : "btn btn-small btn-ghost"}>Paper 2</Link>
+              </nav>
+            )}
             <ul className="plain-list stu-topics">
-              {subject.topics.map((t) => {
+              {topics.map((t) => {
                 const both = t.asCount + t.a2Count;
                 // Start on "both" when both levels have questions, otherwise on the one that has some.
                 const initial = t.asCount > 0 && t.a2Count > 0 ? "both" : t.asCount > 0 ? "AS" : "A2";
