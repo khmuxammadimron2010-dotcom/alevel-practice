@@ -213,6 +213,7 @@ describe("D. redirects and request methods (SAFE: static checks of the source)",
       [rel(path.join(ROOT, "app/admin/books/upload/route.ts")), ["GET", "POST"]],
       [rel(path.join(ROOT, "app/admin/personalize/upload/route.ts")), ["GET", "POST"]],
       [rel(path.join(ROOT, "app/admin/questions/import-pack/upload/route.ts")), ["GET", "POST"]],
+      [rel(path.join(ROOT, "app/admin/questions/import-picture-mcq/upload/route.ts")), ["GET", "POST"]],
       [rel(path.join(ROOT, "app/profile/avatar/route.ts")), ["GET", "POST"]],
     ]);
     // the profile picture route: the logged-in person comes from the session, before anything is read from the request body
@@ -229,6 +230,12 @@ describe("D. redirects and request methods (SAFE: static checks of the source)",
     const upload = fs.readFileSync(path.join(ROOT, "app/admin/questions/import-pack/upload/route.ts"), "utf8");
     expect(upload.indexOf("await requireAdmin()")).toBeGreaterThan(-1);
     expect(upload.indexOf("await requireAdmin()")).toBeLessThan(upload.indexOf("request.formData()"));
+    // the picture multiple-choice importer (it holds the answer key): Hakimov first, then the same-origin check, before the body is read
+    const pictureMcq = fs.readFileSync(path.join(ROOT, "app/admin/questions/import-picture-mcq/upload/route.ts"), "utf8");
+    expect(pictureMcq.indexOf("await requireAdmin()")).toBeGreaterThan(-1);
+    expect(pictureMcq.indexOf("await requireAdmin()")).toBeLessThan(pictureMcq.indexOf("isSameOrigin("));
+    expect(pictureMcq.indexOf("isSameOrigin(")).toBeLessThan(pictureMcq.indexOf("request.formData()"));
+    expect(pictureMcq).not.toMatch(/requireStaff/);
   });
 
   it("the session cookie is SameSite=Lax, so a form posted from another website does not carry it", () => {

@@ -14,7 +14,7 @@ export const metadata = { title: "Check a test" };
 function Answer({ a }: { a: ReviewAnswer }) {
   if (a.type === "fill_blank" || a.type === "match") return <StructuredAnswer a={a} blankIsRight={blankEntryIsRight} />;
   if (!isAnswered(a.type, a.answer)) return <p className="your-answer">No answer</p>;
-  if (a.type === "mcq") {
+  if (a.type === "mcq" || a.type === "pic_mcq") {
     const n = Number(a.answer);
     const chosen = a.options?.[n];
     return <p className="your-answer">{chosen === undefined ? "No answer" : `${letterOf(n)}. ${chosen}`}</p>;

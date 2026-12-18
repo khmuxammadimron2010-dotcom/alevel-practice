@@ -40,3 +40,5 @@ load-test/results/
 
 # Uploaded book PDFs when STORAGE_DRIVER=local (private files: never commit or upload them)
 storage-local/
+
+__pycache__/

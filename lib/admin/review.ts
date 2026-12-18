@@ -85,7 +85,7 @@ export type ReviewAttempt = {
 export type ReviewAnswer = {
   answerId: number;
   questionId: number;
-  type: "long" | "short" | "mcq" | "fill_blank" | "match";
+  type: "long" | "short" | "mcq" | "fill_blank" | "match" | "pic_mcq";
   text: string;
   options: string[] | null;
   items: string[] | null; // match: the numbered items
@@ -192,7 +192,7 @@ export async function getAttemptForReview(attemptId: number): Promise<{ attempt:
     scheme: {
       points: r.points,
       // For a multiple-choice question show the correct option's TEXT.
-      correctOption: r.type === "mcq" && r.correctOption !== null ? (r.options?.[r.correctOption] ?? null) : null,
+      correctOption: (r.type === "mcq" || r.type === "pic_mcq") && r.correctOption !== null ? (r.options?.[r.correctOption] ?? null) : null,
       acceptedAnswers: r.acceptedAnswers,
       hasImage: r.hasSchemeImage === true,
       blanks: r.blanks,

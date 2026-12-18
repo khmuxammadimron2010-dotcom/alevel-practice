@@ -3,7 +3,7 @@
 // never reads the database and never returns scheme text.
 
 export type CodeMarkInput = {
-  type: "long" | "short" | "mcq" | "fill_blank" | "match";
+  type: "long" | "short" | "mcq" | "fill_blank" | "match" | "pic_mcq";
   maxMarks: number;
   answerText: string; // what the student saved (mcq: the chosen option's index, e.g. "2"; fill_blank / match: JSON text, see below)
   correctOption: number | null; // mcq: 0-based index of the right option
@@ -62,7 +62,7 @@ function markMatch(q: CodeMarkInput): number {
  * The mark for this answer, or null when code cannot mark it (a written long answer:
  * it waits for the AI in phase 4).
  *
- *  - mcq:   full marks if the chosen option is the correct one, else 0 (blank = 0)
+ *  - mcq / pic_mcq (picture multiple choice, the answer is the chosen letter's number 0..3): full marks if the chosen option is the correct one, else 0 (blank = 0)
  *  - short: full marks if the answer equals an accepted answer, comparing trimmed and
  *           ignoring upper/lower case, else 0 (blank = 0)
  *  - long:  blank = 0 straight away (nothing to send to the AI); otherwise null
@@ -75,7 +75,7 @@ export function markByCode(q: CodeMarkInput): number | null {
 
   const answer = q.answerText.trim();
 
-  if (q.type === "mcq") {
+  if (q.type === "mcq" || q.type === "pic_mcq") {
     if (!/^\d+$/.test(answer)) return 0; // blank or nonsense
     return Number(answer) === q.correctOption ? q.maxMarks : 0;
   }

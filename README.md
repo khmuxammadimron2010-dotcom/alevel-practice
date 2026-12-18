@@ -493,6 +493,20 @@ The past-paper questions that were imported as pictures can be replaced by typed
 
 **To undo it.** One question: press **Restore** on its row. All of a subject: in the same box press **Restore all** next to the subject and confirm. Restored questions are in use again straight away.
 
+## Picture multiple-choice questions (Biology 9700 Paper 1, Windows)
+
+Cambridge topical PDFs whose question pages are pictures can become **picture multiple choice** questions: the student sees the
+picture and taps A, B, C or D; each is 1 mark and is marked at once at Finish. Keep the PDFs and the output **outside the project**
+(for example `C:\Users\<you>\Downloads` and `C:\Users\<you>\bio-packs`): the pack holds the answer key and must never go to git.
+
+1. One-time: `pip install pymupdf` (needed) and `pip install pillow` (optional: smaller WebP pictures; without it the pictures are JPEG).
+2. In PowerShell, from the project folder (one topic PDF at a time):
+   `python scripts\make_picture_mcq_pack.py --pdf "C:\Users\<you>\Downloads\Biology 9700 Paper 1 - Enzymes.pdf" --answers "C:\Users\<you>\Downloads\Biology 9700 Paper 1 - Answers _All Topics_.pdf"`
+3. Open `%USERPROFILE%\bio-packs\<name>\review-sample.html` (10 random questions with their letters) and `report.txt` (every question without an answer or with a mismatch is listed and left out; nothing is guessed).
+4. Log in as the Hakimov: Questions -> **Import picture multiple choice**, choose the subject, pick the `.pack.json`, press **Check the file** (saves nothing), then **Import**. Uploading the same pack again updates the questions.
+
+The script's tests: `python tests\python\test_make_picture_mcq_pack.py` (also run by `npm test`).
+
 ## Books
 
 A shelf of PDFs for students. **The Hakimov and approved teachers add books** (menu: **Books** -> **Add a book**, or `/admin/books`); students open **Books** in the menu and read them on the page. A book is either an **uploaded PDF** (kept in file storage, see below) or a **Google Drive link**.

@@ -189,7 +189,7 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
     let found = false;
     for (const q of questions) {
       let value: string | null = null;
-      if (q.type === "mcq") {
+      if (q.type === "mcq" || q.type === "pic_mcq") {
         const chosen = document.querySelector<HTMLInputElement>(`input[name="q${q.id}"]:checked`);
         value = chosen ? chosen.value : null; // (a chosen option cannot be un-chosen)
       } else if (q.type === "fill_blank" || q.type === "match" || partMode(q)) {
@@ -454,6 +454,28 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
             </fieldset>
           )}
 
+          {q.type === "pic_mcq" && (
+            // Picture multiple choice: the question is the picture above; four large tap targets A-D (real radio buttons, so the keyboard,
+            // screen readers and autosave work like a normal multiple-choice question). The chosen LETTER's number (0-3) is what is saved.
+            <fieldset className="pic-choices">
+              <legend className="sr-only">Choose A, B, C or D for question {i + 1}</legend>
+              {["A", "B", "C", "D"].map((letter, index) => (
+                <label className="pic-choice" key={letter}>
+                  <input
+                    type="radio"
+                    name={`q${q.id}`}
+                    data-qid={q.id}
+                    value={index}
+                    defaultChecked={q.answer === String(index)}
+                    disabled={locked}
+                    onChange={() => changed(q.id, String(index), true)}
+                  />
+                  <span className="pic-choice-letter" aria-label={`Answer ${letter}`}>{letter}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+
           {q.type === "match" && (
             <div className="qt-match">
               <p className="qt-hint">Choose one letter for each numbered item. Two items may use the same letter.</p>
@@ -563,7 +585,7 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
             />
           )}
 
-          {teacherChecks && (
+          {teacherChecks && q.type !== "pic_mcq" && (
             // One button per question: sends THIS answer to the teacher now (locked afterwards). Marks stay hidden until the whole test is checked.
             <div className="q-send">
               {locked ? (

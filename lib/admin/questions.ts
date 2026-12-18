@@ -152,8 +152,9 @@ export async function updateQuestion(id: number, subjectId: number, q: ParsedQue
     const found = await withTransaction(async (client) => {
       // The owner is read (and the row locked) first: a teacher may only change a question they own. The update never touches
       // owner_id, so nobody can hand a question to someone else this way (only the Hakimov's assign tool does that).
-      const current = await client.query<{ owner_id: number | null }>("SELECT owner_id FROM questions WHERE id = $1 FOR UPDATE", [id]);
+      const current = await client.query<{ owner_id: number | null; type: string }>("SELECT owner_id, type FROM questions WHERE id = $1 FOR UPDATE", [id]);
       if (current.rows.length === 0) return "missing" as const;
+      if (current.rows[0].type === "pic_mcq") return "picture_mcq" as const; // only the pack importer changes these (picture + correct letter)
       if (actor.role !== "admin" && current.rows[0].owner_id !== actor.id) return "forbidden" as const;
       const topicId = await findOrCreateTopic(client, subjectId, q.topic, new Map(), { newTopics: 0 });
       const result = await client.query(
@@ -168,6 +169,7 @@ export async function updateQuestion(id: number, subjectId: number, q: ParsedQue
       return "ok" as const;
     });
     if (found === "forbidden") return "You can only edit your own questions.";
+    if (found === "picture_mcq") return "Picture multiple-choice questions cannot be edited here. Import the pack again to change them.";
     return found === "ok" ? null : "That question no longer exists.";
   } catch (err) {
     if (isUniqueViolation(err)) return "Another question with the same wording already exists in that subject, topic and level.";
@@ -267,7 +269,7 @@ export type QuestionFilters = {
   subjectId?: number;
   topicId?: number;
   level?: "AS" | "A2";
-  type?: QuestionType;
+  type?: QuestionType | "pic_mcq"; // pic_mcq (picture multiple choice) exists only through the pack importer
   search?: string;
   retired?: "active" | "retired"; // unset = both (see lib/admin/question-retire.ts)
   page: number;

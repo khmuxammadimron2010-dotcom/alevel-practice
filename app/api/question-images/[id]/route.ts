@@ -15,6 +15,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   return new Response(new Uint8Array(image.data), {
     headers: {
       "Content-Type": image.type,
+      "X-Content-Type-Options": "nosniff", // the stored type is checked at import; never let a browser guess another one
       "Cache-Control": "private, max-age=31536000, immutable",
     },
   });

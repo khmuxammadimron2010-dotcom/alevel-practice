@@ -22,7 +22,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
   const subjectId = Number(params.subject) > 0 ? Number(params.subject) : undefined;
   const topicId = Number(params.topic) > 0 ? Number(params.topic) : undefined;
   const level = params.level === "AS" || params.level === "A2" ? params.level : undefined;
-  const type = QUESTION_TYPES.find((t) => t === params.type);
+  const type = ([...QUESTION_TYPES, "pic_mcq"] as const).find((t) => t === params.type); // pic_mcq (picture multiple choice) comes only from the pack importer
   const search = (params.q ?? "").trim().slice(0, 100) || undefined;
   const ownerId = params.owner === "none" ? "none" : Number(params.owner) > 0 ? Number(params.owner) : undefined;
   const retired = params.retired === "active" || params.retired === "retired" ? params.retired : undefined;
@@ -70,6 +70,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
       <div className="toolbar">
         <Link href="/admin/questions/upload" className="btn">Upload CSV</Link>
         {isAdmin && <Link href="/admin/questions/import-pack" className="btn btn-ghost">Import topical pack (pictures)</Link>}
+        {isAdmin && <Link href="/admin/questions/import-picture-mcq" className="btn btn-ghost">Import picture multiple choice</Link>}
         <Link href="/admin/questions/new" className="btn btn-ghost">Add one question</Link>
         {isAdmin && <Link href="/admin/subjects" className="btn btn-ghost">Subjects</Link>}
       </div>
@@ -105,6 +106,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
             <option value="mcq">mcq</option>
             <option value="fill_blank">fill_blank</option>
             <option value="match">match</option>
+            <option value="pic_mcq">picture multiple choice</option>
           </select>
           <select name="owner" defaultValue={ownerId ? String(ownerId) : ""} aria-label="Owner">
             <option value="">Any owner</option>

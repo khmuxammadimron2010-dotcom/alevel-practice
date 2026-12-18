@@ -17,7 +17,7 @@ const MARKER_TEXT = { code: "code (instant)", ai: "the AI", teacher: "a teacher"
 /** What the student wrote, as text (multiple choice stores the option's number). */
 function studentAnswer(a: ReviewAnswer): string {
   if (a.answer.trim() === "") return "No answer";
-  if (a.type === "mcq") return a.options?.[Number(a.answer)] ?? "No answer";
+  if (a.type === "mcq" || a.type === "pic_mcq") return a.options?.[Number(a.answer)] ?? "No answer";
   return a.answer;
 }
 

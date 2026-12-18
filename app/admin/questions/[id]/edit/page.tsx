@@ -47,6 +47,15 @@ export default async function EditQuestionPage({ params }: { params: Promise<{ i
         </div>
       )}
 
+      {question.type === "pic_mcq" ? (
+        <div className="card section">
+          <h2>Picture multiple choice</h2>
+          <p>
+            This question is a picture with the answers A, B, C and D, worth 1 mark. It is changed only by importing its pack again
+            (<Link href="/admin/questions/import-picture-mcq">Import picture multiple choice</Link>), so its picture and correct letter always stay together.
+          </p>
+        </div>
+      ) : (
       <div className="card">
         <QuestionForm
           action={updateQuestionAction}
@@ -57,6 +66,7 @@ export default async function EditQuestionPage({ params }: { params: Promise<{ i
           topicsBySubject={topicsBySubject(topics)}
         />
       </div>
+      )}
     </div>
   );
 }

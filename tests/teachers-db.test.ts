@@ -366,7 +366,7 @@ describe("3. every approved teacher sees EVERY class, student, result and attemp
 // =====================================================================================================================
 describe("4. a teacher cannot do the Hakimov's work", () => {
   const ADMIN_ONLY_ACTION_FILES = ["classes", "subjects", "students", "teachers", "topical", "question-retire"].map((n) => `../app/actions/${n}.ts`);
-  const ADMIN_ONLY_PAGES = ["subjects", "teachers", "questions/import-pack"].map((n) => `../app/admin/${n}/page.tsx`);
+  const ADMIN_ONLY_PAGES = ["subjects", "teachers", "questions/import-pack", "questions/import-picture-mcq"].map((n) => `../app/admin/${n}/page.tsx`);
 
   it("approval, class and subject management, password reset, moving students and the pack importer all send an approved teacher away and change nothing", async () => {
     const snapshot = async () => JSON.stringify([
@@ -396,6 +396,10 @@ describe("4. a teacher cannot do the Hakimov's work", () => {
     const upload = (await routeLoaders["../app/admin/questions/import-pack/upload/route.ts"]()) as { GET: () => Promise<unknown>; POST: (r: Request) => Promise<unknown> };
     expect(await outcome(() => upload.GET())).toEqual({ kind: "redirect", to: "/admin" });
     expect(await outcome(() => upload.POST(new Request("http://localhost/x", { method: "POST", body: new FormData() })))).toEqual({ kind: "redirect", to: "/admin" });
+    // the picture multiple-choice importer (it holds the answer key) is Hakimov-only too
+    const pictureUpload = (await routeLoaders["../app/admin/questions/import-picture-mcq/upload/route.ts"]()) as { GET: () => Promise<unknown>; POST: (r: Request) => Promise<unknown> };
+    expect(await outcome(() => pictureUpload.GET())).toEqual({ kind: "redirect", to: "/admin" });
+    expect(await outcome(() => pictureUpload.POST(new Request("http://localhost/x", { method: "POST", body: new FormData() })))).toEqual({ kind: "redirect", to: "/admin" });
     expect(await snapshot()).toBe(before);
   });
 

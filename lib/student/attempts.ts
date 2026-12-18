@@ -152,13 +152,13 @@ export async function restartAttemptWithNewQuestions(userId: number, attemptId: 
 // --- the test page -------------------------------------------------------------------
 
 /** Every question type a student can answer (the list the catalogue and "start a test" allow is STUDENT_UI_TYPES). */
-export type QuestionType = "long" | "short" | "mcq" | "fill_blank" | "match";
+export type QuestionType = "long" | "short" | "mcq" | "fill_blank" | "match" | "pic_mcq";
 
 export type TestQuestion = {
   id: number;
   type: QuestionType;
   text: string; // fill_blank: the text with {{1}}, {{2}} ... markers where the blanks go
-  options: string[] | null; // mcq and match: the choices (which one is right is NOT sent)
+  options: string[] | null; // mcq, pic_mcq (always A-D) and match: the choices (which one is right is NOT sent)
   items: string[] | null; // match: the numbered items on the left (the choices are `options`)
   blankCount: number | null; // fill_blank: how many blanks the text has
   maxMarks: number;
@@ -266,6 +266,10 @@ export async function saveAnswer(
                 CASE WHEN $4 = '' THEN true
                      WHEN $4 ~ '^[0-9]$' THEN $4::int < jsonb_array_length(q.options)
                      ELSE false END
+              WHEN 'pic_mcq' THEN
+                CASE WHEN $4 = '' THEN true
+                     WHEN $4 ~ '^[0-9]$' THEN $4::int < jsonb_array_length(q.options)
+                     ELSE false END
               WHEN 'short' THEN length($4) <= 500
               WHEN 'fill_blank' THEN
                 CASE $6::text WHEN 'empty' THEN true
@@ -326,6 +330,7 @@ export async function sendAnswer(userId: number, attemptId: number, questionId: 
     [attemptId, userId, questionId],
   );
   if (!row) return "not_found";
+  if (row.type === "pic_mcq") return "not_found"; // picture multiple choice is marked at once at Finish: there is nothing to send
   if (row.status !== "in_progress") return "finished";
   if (row.sent) return "already";
   if (!isAnswered(row.type, row.answer)) return "empty";

@@ -170,7 +170,7 @@ export async function getCheckAccess(viewerId: number, attemptId: number): Promi
 export function suggestMark(a: ReviewAnswer): number | null {
   if (a.type === "long") return null;
   const s = a.scheme;
-  if (a.type === "mcq") {
+  if (a.type === "mcq" || a.type === "pic_mcq") {
     if (s.correctOption === null) return null;
     const chosen = /^\d+$/.test(a.answer.trim()) ? a.options?.[Number(a.answer)] : undefined;
     return chosen === s.correctOption ? a.maxMarks : 0;

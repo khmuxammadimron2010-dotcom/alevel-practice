@@ -13,7 +13,7 @@ import { ResultsPoller } from "./ResultsPoller";
 // and the correct answers are never shown.
 function answerText(r: ResultRow): string {
   if (r.answer.trim() === "") return "No answer";
-  if (r.type === "mcq") return r.options?.[Number(r.answer)] ?? "No answer";
+  if (r.type === "mcq" || r.type === "pic_mcq") return r.options?.[Number(r.answer)] ?? "No answer";
   return r.answer;
 }
 

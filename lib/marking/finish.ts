@@ -16,6 +16,45 @@ export type FinishResult =
   | { result: "finished"; status: "queued" | "done" } // we just finished it
   | { result: "already_finished" }; // it was finished before (double click, second tab): nothing changed
 
+/**
+ * THE ONE EXCEPTION to "a teacher checks everything": picture multiple choice (1 mark, one correct letter) is marked at once by code,
+ * even while teachers check the other answers. Returns how many answers of this attempt are NOT picture multiple choice (those
+ * still wait for a teacher). Call it INSIDE the transaction that locked the attempt row. The scheme is read here and goes no further.
+ */
+async function markPictureChoices(client: PoolClient, attemptId: number): Promise<number> {
+  const rows = await client.query<{ id: number; answer_text: string; max_marks: number; type: string; correct_option: number | null }>(
+    `SELECT ans.id, ans.answer_text, q.max_marks, q.type, m.correct_option
+       FROM answers ans
+       JOIN questions q ON q.id = ans.question_id
+       LEFT JOIN mark_schemes m ON m.question_id = q.id
+      WHERE ans.attempt_id = $1`,
+    [attemptId],
+  );
+  const ids: number[] = [];
+  const marks: number[] = [];
+  let others = 0;
+  for (const a of rows.rows) {
+    if (a.type !== "pic_mcq") {
+      others++;
+      continue;
+    }
+    ids.push(a.id);
+    marks.push(
+      markByCode({ type: "pic_mcq", maxMarks: a.max_marks, answerText: a.answer_text, correctOption: a.correct_option, acceptedAnswers: null }) ?? 0,
+    );
+  }
+  if (ids.length > 0) {
+    await client.query(
+      `UPDATE answers
+          SET mark = v.mark, marked_by = 'code', marked_at = now()
+         FROM unnest($1::int[], $2::int[]) AS v(id, mark)
+        WHERE answers.id = v.id`,
+      [ids, marks],
+    );
+  }
+  return others;
+}
+
 /** Finished and waiting to be marked. Call it INSIDE the transaction that locked the attempt row. */
 async function queueAttempt(client: PoolClient, attemptId: number): Promise<void> {
   await client.query(
@@ -38,17 +77,24 @@ export async function finishAttempt(attemptId: number, userId: number): Promise<
     if (!attempt.rows[0]) return { result: "not_found" };
     if (attempt.rows[0].status !== "in_progress") return { result: "already_finished" };
 
-    // Teachers check every test: the schemes are not even read.
+    // Teachers check every test (picture multiple choice excepted: it is marked at once, see markPictureChoices).
     if (teachersMarkEverything()) {
-      await queueAttempt(client, attemptId);
-      return { result: "finished", status: "queued" };
+      const waitingForTeacher = await markPictureChoices(client, attemptId);
+      if (waitingForTeacher > 0) {
+        await queueAttempt(client, attemptId);
+        return { result: "finished", status: "queued" };
+      }
+      // A test made only of picture multiple choice: nothing is left for a teacher, so it is done (and the student sees the score) now.
+      await client.query("UPDATE attempts SET finished_at = now() WHERE id = $1", [attemptId]);
+      await completeAttempt(client, attemptId);
+      return { result: "finished", status: "done" };
     }
 
     // Every answer with its question type, max marks and scheme (scheme values stay in this function).
     const answers = await client.query<{
       id: number;
       answer_text: string;
-      type: "long" | "short" | "mcq" | "fill_blank" | "match";
+      type: "long" | "short" | "mcq" | "fill_blank" | "match" | "pic_mcq";
       max_marks: number;
       correct_option: number | null;
       accepted_answers: string[] | null;

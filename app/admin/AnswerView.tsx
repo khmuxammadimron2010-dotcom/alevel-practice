@@ -7,7 +7,7 @@ import { findQuestionParts, parsePartAnswers } from "@/lib/question-parts";
 
 export type StaffAnswer = {
   questionId: number;
-  type: "long" | "short" | "mcq" | "fill_blank" | "match";
+  type: "long" | "short" | "mcq" | "fill_blank" | "match" | "pic_mcq";
   text: string;
   options: string[] | null;
   items: string[] | null;
@@ -123,7 +123,7 @@ export function Scheme({ a, open }: { a: StaffAnswer; open: boolean }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`/admin/questions/${a.questionId}/scheme-image`} alt="Official mark scheme" className="q-image" loading="lazy" />
       )}
-      {a.type === "mcq" && s.correctOption && <p>Correct option: <strong>{s.correctOption}</strong></p>}
+      {(a.type === "mcq" || a.type === "pic_mcq") && s.correctOption && <p>Correct option: <strong>{s.correctOption}</strong></p>}
       {a.type === "short" && hasAccepted && (
         <>
           <p>Accepted answers (case does not matter):</p>
@@ -162,7 +162,7 @@ export function Scheme({ a, open }: { a: StaffAnswer; open: boolean }) {
           </ol>
         </>
       )}
-      {!hasPoints && !s.hasImage && !(a.type === "mcq" && s.correctOption) && !(a.type === "short" && hasAccepted) &&
+      {!hasPoints && !s.hasImage && !((a.type === "mcq" || a.type === "pic_mcq") && s.correctOption) && !(a.type === "short" && hasAccepted) &&
         !(a.type === "fill_blank" && (s.blanks?.length ?? 0) > 0) && !(a.type === "match" && (s.pairs?.length ?? 0) > 0) && (
         <p className="muted">No marking scheme is stored for this question.</p>
       )}
