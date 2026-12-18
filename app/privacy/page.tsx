@@ -19,6 +19,14 @@ export default async function PrivacyPage() {
         and you choose to add one, it also stores your profile picture.
       </p>
 
+      <h2>When you are on the site</h2>
+      <p>
+        While you are logged in, the site notes when you arrive, when you leave, and whether the site is open in front or you have
+        switched to another tab or window. Your teachers can see this. During a test it also counts how many times you left the test page
+        and how many times a copy or paste was blocked. Copy and paste are switched off in tests: you type every answer yourself.
+        Nothing is recorded about what you do in other tabs or programs.
+      </p>
+
       <h2>Who can see a profile picture</h2>
       <ul>
         <li>You can see your own picture.</li>

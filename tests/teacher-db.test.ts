@@ -581,6 +581,8 @@ const ADMIN_ENTRIES: Record<string, () => Promise<PageModule>> = {
   "app/admin/questions/upload/page.tsx": () => import("@/app/admin/questions/upload/page"),
   "app/admin/questions/import-pack/page.tsx": () => import("@/app/admin/questions/import-pack/page"),
   "app/admin/questions/import-pack/upload/route.ts": () => import("@/app/admin/questions/import-pack/upload/route"),
+  "app/admin/live/page.tsx": () => import("@/app/admin/live/page"),
+  "app/admin/live/data/route.ts": () => import("@/app/admin/live/data/route"),
   "app/admin/questions/import-picture-mcq/page.tsx": () => import("@/app/admin/questions/import-picture-mcq/page"),
   "app/admin/questions/import-picture-mcq/upload/route.ts": () => import("@/app/admin/questions/import-picture-mcq/upload/route"),
   "app/admin/teachers/page.tsx": () => import("@/app/admin/teachers/page"),

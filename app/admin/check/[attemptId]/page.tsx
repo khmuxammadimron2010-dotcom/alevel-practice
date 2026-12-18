@@ -66,6 +66,12 @@ export default async function CheckTestPage({ params }: { params: Promise<{ atte
           {attempt.className ? ` · ${attempt.className}` : ""}
           {access.inProgress ? <> · still working on the test</> : access.finishedAt && <> · finished {formatDateTime(access.finishedAt)}</>}
         </p>
+        {/* What the student did during the test (teacher only): leaving the page, blocked copy / paste. */}
+        <p className="muted" data-test="integrity">
+          {access.awayCount === 0 && access.pasteBlocks === 0 && access.copyBlocks === 0
+            ? "During the test: stayed on the page, no copy or paste attempts."
+            : `During the test: left the page ${access.awayCount} time${access.awayCount === 1 ? "" : "s"} (${Math.round(access.awaySeconds / 60 * 10) / 10} min away) · paste blocked ${access.pasteBlocks} · copy blocked ${access.copyBlocks}.`}
+        </p>
         {access.inProgress ? (
           <p className="muted">
             The student is still working and has sent you the answers below. Give them marks and press &quot;Save for later&quot;.

@@ -9,6 +9,7 @@ import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { teachersMarkEverything } from "@/lib/teacher-checking";
 import { htmlAttributes, settingsCss } from "@/lib/site-settings";
 import { SchoolMark } from "@/components/SchoolMark";
+import { PresenceBeat } from "@/components/PresenceBeat";
 import "./globals.css";
 
 // Runs in <head>, BEFORE the page paints, so a visitor who chose dark never sees a flash of light colours.
@@ -82,6 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {full?.role === "teacher" && checking && <Link href="/admin/check">Tests to check</Link>}
               {full && <Link href="/books">Books</Link>}
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/students">Students</Link>}
+              {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/live">Live</Link>}
               {full?.role === "admin" && <Link href="/admin/subjects">Subjects</Link>}
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/questions">Questions</Link>}
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/classes">Classes</Link>}
@@ -116,6 +118,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ThemeToggle />
           </div>
         </header>
+        {/* Students report that they are on the site (see components/PresenceBeat.tsx); nobody else is tracked. */}
+        {full?.role === "student" && <PresenceBeat />}
         <main id="main" className="container">{children}</main>
         <footer className="container site-footer">
           <strong>{site.schoolName}</strong>

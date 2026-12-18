@@ -248,8 +248,12 @@ describe("no automatic marking and no AI wording", () => {
     const attemptId = await start(auth.user!.id);
     const page = await TestPage({ params: Promise.resolve({ attemptId: String(attemptId) }), searchParams: Promise.resolve({}) });
     expect(renderToStaticMarkup(page)).toContain("Finish test");
+    // The form sits inside the "test-guarded" wrapper (copy / paste block).
+    type El = { props?: { className?: string; teacherChecks?: boolean; children?: unknown } };
     const children = (page as { props: { children: unknown[] } }).props.children;
-    expect(children.some((c) => (c as { props?: { teacherChecks?: boolean } })?.props?.teacherChecks === true)).toBe(true);
+    const guarded = children.find((c) => (c as El)?.props?.className === "test-guarded") as El;
+    const inner = ([] as unknown[]).concat(guarded.props!.children as unknown[]);
+    expect(inner.some((c) => (c as El)?.props?.teacherChecks === true)).toBe(true);
   });
 
   it("student code never selects who checked a test, or the teachers' subjects", () => {

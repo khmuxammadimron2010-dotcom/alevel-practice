@@ -395,6 +395,11 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
             <strong>Question {i + 1}</strong>
             <span className="muted">{q.maxMarks} mark{q.maxMarks === 1 ? "" : "s"}</span>
           </div>
+          {q.imageUrl && (
+            // The figure (photo, diagram, graph) comes FIRST, then the typed question and its parts.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={q.imageUrl} alt="Picture for this question" className="q-image" loading="lazy" />
+          )}
           {q.type === "fill_blank" ? (
             // The text with a small text box where each {{n}} was. React text only: the question text is never treated as HTML.
             <p className="q-text qt-fill">
@@ -428,10 +433,6 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
             parts.layout.intro !== "" && <p className="q-text">{parts.layout.intro}</p>
           ) : (
             <p className="q-text">{q.text}</p>
-          )}
-          {q.imageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={q.imageUrl} alt="Picture for this question" className="q-image" loading="lazy" />
           )}
 
           {q.type === "mcq" && (

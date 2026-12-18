@@ -214,6 +214,7 @@ describe("D. redirects and request methods (SAFE: static checks of the source)",
       [rel(path.join(ROOT, "app/admin/personalize/upload/route.ts")), ["GET", "POST"]],
       [rel(path.join(ROOT, "app/admin/questions/import-pack/upload/route.ts")), ["GET", "POST"]],
       [rel(path.join(ROOT, "app/admin/questions/import-picture-mcq/upload/route.ts")), ["GET", "POST"]],
+      [rel(path.join(ROOT, "app/api/presence/route.ts")), ["POST"]],
       [rel(path.join(ROOT, "app/profile/avatar/route.ts")), ["GET", "POST"]],
     ]);
     // the profile picture route: the logged-in person comes from the session, before anything is read from the request body

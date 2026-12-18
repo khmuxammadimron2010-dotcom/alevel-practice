@@ -135,6 +135,10 @@ export type CheckAccess = {
   checkedByName: string | null;
   checkedAt: Date | null;
   inProgress: boolean; // the student is still working: only the sent answers can be marked, and the test cannot be finished yet
+  awayCount: number; // how many times the student left the test page
+  awaySeconds: number; // ... and for how long in all
+  pasteBlocks: number; // blocked paste / drop attempts
+  copyBlocks: number; // blocked copy / cut attempts
 };
 
 /**
@@ -143,8 +147,9 @@ export type CheckAccess = {
  */
 export async function getCheckAccess(viewerId: number, attemptId: number): Promise<CheckAccess | null> {
   if (!teachersMarkEverything()) return null;
-  const rows = await query<{ status: string; finishedAt: Date | null; checkedByName: string | null; checkedAt: Date | null }>(
-    `SELECT a.status, a.finished_at AS "finishedAt", cb.name AS "checkedByName", a.checked_at AS "checkedAt"
+  const rows = await query<{ status: string; finishedAt: Date | null; checkedByName: string | null; checkedAt: Date | null; awayCount: number; awaySeconds: number; pasteBlocks: number; copyBlocks: number }>(
+    `SELECT a.status, a.finished_at AS "finishedAt", cb.name AS "checkedByName", a.checked_at AS "checkedAt",
+            a.away_count AS "awayCount", a.away_seconds AS "awaySeconds", a.paste_blocks AS "pasteBlocks", a.copy_blocks AS "copyBlocks"
        FROM attempts a
        LEFT JOIN users cb ON cb.id = a.checked_by
       WHERE a.id = $1
@@ -160,6 +165,10 @@ export async function getCheckAccess(viewerId: number, attemptId: number): Promi
     checkedByName: row.checkedByName,
     checkedAt: row.checkedAt,
     inProgress: row.status === "in_progress",
+    awayCount: row.awayCount,
+    awaySeconds: row.awaySeconds,
+    pasteBlocks: row.pasteBlocks,
+    copyBlocks: row.copyBlocks,
   };
 }
 

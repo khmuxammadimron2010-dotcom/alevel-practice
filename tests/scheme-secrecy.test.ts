@@ -314,7 +314,7 @@ describe("teacher accounts and Google sign-in: the scheme still never reaches st
       "app/admin/questions/[id]/scheme-image/route.ts", "app/admin/questions/new/page.tsx", "app/admin/questions/page.tsx",
       "app/admin/questions/template/route.ts", "app/admin/questions/upload/page.tsx", "app/admin/review/page.tsx",
       "app/admin/students/[id]/export/route.ts", "app/admin/students/[id]/page.tsx", "app/admin/students/page.tsx",
-      "app/admin/check/page.tsx", "app/admin/check/[attemptId]/page.tsx",
+      "app/admin/check/page.tsx", "app/admin/check/[attemptId]/page.tsx", "app/admin/live/page.tsx", "app/admin/live/data/route.ts",
       "app/admin/books/page.tsx", "app/admin/books/new/page.tsx", "app/admin/books/[id]/edit/page.tsx", "app/admin/books/upload/route.ts",
     ].sort();
     const usingStaff = sourceFiles("app").filter((f) => /\brequireStaff\(\)/.test(read(f))).sort();

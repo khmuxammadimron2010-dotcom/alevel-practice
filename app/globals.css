@@ -1515,3 +1515,24 @@ textarea.qt-part-answer { min-height: calc(4 * 2rem + 1rem); } /* at least four 
 .ck-actions { display: flex; flex-direction: column; gap: 0.75rem; } /* space between the messages and the buttons */
 .ck-open { white-space: nowrap; }
 /* TEACHER CHECKING: END */
+
+/* Tests: copy / paste are switched off (TestGuard). Question text cannot be selected; typing boxes still can. */
+.test-guarded, .test-guarded * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.test-guarded textarea, .test-guarded input[type="text"] { -webkit-user-select: text; user-select: text; }
+.test-notice { margin: 0.25rem 0 0.75rem; }
+
+/* The teacher's live roster: one card per student (class groups, status dot + word, so colour is never the only sign). */
+.live-bar { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; margin: 0.5rem 0 1rem; }
+.live-counts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.live-class { margin: 1.25rem 0 0.5rem; }
+.live-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.75rem; }
+.live-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.7rem 0.8rem; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.live-name { font-weight: 800; color: var(--heading); overflow-wrap: anywhere; }
+.live-status { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; }
+.live-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--border-strong); flex: none; }
+.live-card-online { border-color: var(--primary); }
+.live-card-online .live-dot { background: var(--primary); }
+.live-card-away { border-color: var(--accent); border-style: dashed; }
+.live-card-away .live-dot { background: transparent; border: 2px solid var(--accent); }
+.live-card-offline { opacity: 0.8; }
+.live-meta { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }

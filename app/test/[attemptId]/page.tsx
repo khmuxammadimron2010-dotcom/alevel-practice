@@ -5,6 +5,7 @@ import { restartTestAction } from "@/app/actions/attempts";
 import { getTestForUser } from "@/lib/student/attempts";
 import { teachersMarkEverything } from "@/lib/teacher-checking";
 import { TestForm } from "./TestForm";
+import { TestGuard } from "./TestGuard";
 
 // Student: take a test. Only the student's OWN attempt can be opened; someone else's looks
 // exactly like one that does not exist (404). A finished attempt can't be edited: it goes to the results.
@@ -53,7 +54,10 @@ export default async function TestPage({
           </form>
         </div>
       )}
-      <TestForm attemptId={attempt.id} questions={test.questions} teacherChecks={teachersMarkEverything()} />
+      <div className="test-guarded">
+        <TestGuard />
+        <TestForm attemptId={attempt.id} questions={test.questions} teacherChecks={teachersMarkEverything()} />
+      </div>
     </div>
   );
 }

@@ -7,8 +7,9 @@ import { RemovePictureForm } from "@/components/RemovePictureForm";
 import { getEffectiveSiteSettings } from "@/lib/site-settings-server";
 import { listClassesWithCounts } from "@/lib/admin/classes";
 import { STUDENT_ATTEMPTS_PAGE_SIZE, getStudentInfo, listStudentAttempts } from "@/lib/admin/student-detail";
+import { getStudentVisits } from "@/lib/admin/live";
 import { getMyProgress } from "@/lib/student/progress";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { ProgressChart } from "@/components/ProgressChart";
 import { Pager } from "../../Pager";
 import { MoveClassForm } from "./MoveClassForm";
@@ -25,12 +26,13 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
 
   // Everything is asked at once (one wait for the database). An id that is not a student is "not found" and nothing
   // that was read for it is shown.
-  const [student, classes, progress, attempts, settings] = await Promise.all([
+  const [student, classes, progress, attempts, settings, visits] = await Promise.all([
     getStudentInfo(id),
     listClassesWithCounts(),
     getMyProgress(id),
     listStudentAttempts(id, page),
     getEffectiveSiteSettings(), // cached in memory: no query
+    getStudentVisits(id),
   ]);
   if (!student) notFound();
   const pages = Math.max(1, Math.ceil(attempts.total / STUDENT_ATTEMPTS_PAGE_SIZE));
@@ -80,6 +82,30 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           { title: "Average per topic", rows: progress.byTopic },
         ]}
       />
+
+      <div className="card section">
+        <h2>Visits to the site</h2>
+        <p className="muted">When this student came and left. "In front" = the site was open in the tab they were looking at; "away" = another tab or window.</p>
+        {visits.length === 0 ? (
+          <p className="muted">No visits recorded yet.</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr><th>Came</th><th>Left</th><th>In front</th><th>Away</th></tr>
+            </thead>
+            <tbody>
+              {visits.map((v) => (
+                <tr key={v.id}>
+                  <td>{formatDateTime(v.startedAt)}</td>
+                  <td>{formatDateTime(v.lastSeenAt)}</td>
+                  <td>{Math.round(v.activeSeconds / 60)} min</td>
+                  <td>{Math.round(v.awaySeconds / 60)} min</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
 
       <div className="card section">
         <h2>Attempts ({attempts.total})</h2>
