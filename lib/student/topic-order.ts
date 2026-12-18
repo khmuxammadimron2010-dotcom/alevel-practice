@@ -1,9 +1,11 @@
 // Ordering and "Paper 1 / Paper 2" grouping of a subject's topics for the student's subject page. Pure (no database).
 // STUDENT CODE: never reads the marking scheme.
 
-/** Paper 2 topics are named "... (Paper 2)" by the importers; everything else is Paper 1. */
-export function paperOf(topicName: string): 1 | 2 {
-  return /\(paper 2\)\s*$/i.test(topicName) ? 2 : 1;
+/** Paper 2 / Paper 4 topics are named "... (Paper 2)" / "... (Paper 4)" by the importers; everything else is Paper 1. */
+export type Paper = 1 | 2 | 4;
+export function paperOf(topicName: string): Paper {
+  const m = /\(paper ([24])\)\s*$/i.exec(topicName);
+  return m ? (Number(m[1]) as Paper) : 1;
 }
 
 /** The leading syllabus number of a topic name as numbers: "10 Infectious disease" -> [10], "1.1 Data representation" -> [1, 1]. */
@@ -25,12 +27,12 @@ export function compareTopics(a: string, b: string): number {
   return a.localeCompare(b, undefined, { sensitivity: "base" });
 }
 
-/** Paper 1 first, then Paper 2, each in natural order. */
+/** Paper 1 first, then Paper 2, then Paper 4, each in natural order. */
 export function sortTopics<T extends { name: string }>(topics: T[]): T[] {
   return [...topics].sort((a, b) => paperOf(a.name) - paperOf(b.name) || compareTopics(a.name, b.name));
 }
 
-/** The paper filter from the address: "1", "2", or anything else = all papers. */
-export function parsePaperFilter(value: string | undefined): 1 | 2 | null {
-  return value === "1" ? 1 : value === "2" ? 2 : null;
+/** The paper filter from the address: "1", "2", "4", or anything else = all papers. */
+export function parsePaperFilter(value: string | undefined): Paper | null {
+  return value === "1" ? 1 : value === "2" ? 2 : value === "4" ? 4 : null;
 }

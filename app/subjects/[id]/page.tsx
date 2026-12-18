@@ -58,6 +58,7 @@ export default async function SubjectPage({
                 <Link href={`/subjects/${subject.id}`} className={filter === null ? "btn btn-small" : "btn btn-small btn-ghost"}>All papers</Link>
                 <Link href={`/subjects/${subject.id}?paper=1`} className={filter === 1 ? "btn btn-small" : "btn btn-small btn-ghost"}>Paper 1</Link>
                 <Link href={`/subjects/${subject.id}?paper=2`} className={filter === 2 ? "btn btn-small" : "btn btn-small btn-ghost"}>Paper 2</Link>
+                {papers.has(4) && <Link href={`/subjects/${subject.id}?paper=4`} className={filter === 4 ? "btn btn-small" : "btn btn-small btn-ghost"}>Paper 4</Link>}
               </nav>
             )}
             <ul className="plain-list stu-topics">

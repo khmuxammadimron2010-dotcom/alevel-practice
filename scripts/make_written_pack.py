@@ -170,7 +170,7 @@ def cmd_buildall(args) -> int:
     for folder in sorted(p for p in args.out.iterdir() if p.is_dir() and (p / "topic.txt").exists()):
         topic = (folder / "topic.txt").read_text(encoding="utf-8").strip()
         n, _, name = topic.partition(" ")
-        sub = type("A", (), {"out": folder, "chapter": int(n) if n.isdigit() else 0, "topic_name": f"{name} (Paper 2)"})()
+        sub = type("A", (), {"out": folder, "chapter": int(n) if n.isdigit() else 0, "topic_name": f"{name}{args.suffix}"})()
         cmd_build(sub)
     return 0
 
@@ -192,6 +192,7 @@ def main() -> int:
     b.add_argument("--chapter", required=True, type=int)
     ba = sub.add_parser("buildall")
     ba.add_argument("--out", required=True, type=Path)
+    ba.add_argument("--suffix", default=" (Paper 2)", help='added to every topic name, e.g. " (Paper 4)"')
     args = ap.parse_args()
     try:
         args.out.resolve().relative_to(mp.PROJECT_ROOT)
