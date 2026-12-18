@@ -240,9 +240,9 @@ def collect_questions(doc, overlays: set[int], header: float, footer_gap: float,
         def add_segment(q: Question, band_boxes, top_limit: float, bottom: float) -> None:
             x0, y0, x1, y1 = union(band_boxes)
             # never let the margin run into the text just below the picture (a page number, the next label)
-            below = [ty for ty in line_tops if ty >= y1 - 0.5]
+            below = [ty for ty in line_tops if y1 - pad <= ty]
             if below:
-                bottom = min(bottom, min(below) - 0.5)
+                bottom = min(bottom, max(min(below) - 0.5, y1))  # (never cut into the picture itself)
             rect = (max(0.0, x0 - pad), max(top_limit, y0 - pad), min(page_w, x1 + pad), min(bottom, y1 + pad))
             if rect[2] - rect[0] > 5 and rect[3] - rect[1] > 5:
                 q.segments.append(Segment(page_no, rect))

@@ -61,11 +61,10 @@ def cut_all(pdf: Path, max_width: int, problems: list[str]) -> dict[int, dict]:
     return out
 
 
-def cmd_cut(args) -> int:
+def cut_topic(pdf: Path, out: Path, schemes: dict, max_width: int, topic_name: str | None = None) -> int:
     problems: list[str] = []
-    questions = cut_all(args.pdf, args.max_width, problems)
-    schemes = cut_all(args.answers, args.max_width, problems)
-    out = args.out
+    questions = cut_all(pdf, max_width, problems)
+    args = type('A', (), {'out': out})()
     (out / "images").mkdir(parents=True, exist_ok=True)
     manifest = []
     for serial in sorted(questions):
@@ -92,10 +91,50 @@ def cmd_cut(args) -> int:
     if not marks_path.exists():
         marks_path.write_text(json.dumps({str(m["serial"]): None for m in manifest}, indent=1), encoding="utf-8")
     (out / "report.txt").write_text(f"questions cut: {len(manifest)}\nproblems: {len(problems)}\n" + "\n".join(f" - {p}" for p in problems) + "\n", encoding="utf-8")
-    print(f"{len(manifest)} questions cut, {len(problems)} problems")
+    print(f"{pdf.name}: {len(manifest)} questions cut, {len(problems)} problems")
     for p in problems[:30]:
         print(" -", p)
     return 0
+
+
+def clean_topic(raw: str) -> str:
+    """'4 Cell membranes and transpot' / 'classi\x1ccation' -> readable names (a ligature the PDF could not give as text is rebuilt)."""
+    t = raw.replace("\x1c", "fi").replace("transpot", "transport").replace("Transpot", "Transport")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def cmd_cut(args) -> int:
+    problems: list[str] = []
+    schemes = cut_all(args.answers, args.max_width, problems)  # the answers PDF is cut ONCE for every topic
+    pdfs = sorted(args.pdf.glob("*.pdf")) if args.pdf.is_dir() else [args.pdf]
+    for pdf in pdfs:
+        if "Answers" in pdf.name or (args.only and args.only not in pdf.name):
+            continue
+        with pymupdf.open(pdf) as doc:
+            topic = mp.chapter_topic(doc) or pdf.stem
+        topic = clean_topic(topic)
+        n, _, name = topic.partition(" ")
+        folder = args.out / f"{int(n):02d}-{mp.slug(name)}" if n.isdigit() else args.out / mp.slug(pdf.stem)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "topic.txt").write_text(topic, encoding="utf-8")
+        cut_topic(pdf, folder, schemes, args.max_width)
+    return 0
+
+
+def number_repeated_groups(parts: list[dict]) -> list[dict]:
+    """A picture that holds TWO questions repeats labels ((a), (b) ... twice). The site needs every label once, so a repeat starts a
+    new group and every label gets its group number in front: (a) -> 1(a), (a) -> 2(a). Labels that are already unique stay as they are."""
+    labels = [p["l"] for p in parts]
+    if len(set(labels)) == len(labels):
+        return parts
+    group, seen, out = 1, set(), []
+    for p in parts:
+        if p["l"] in seen:
+            group += 1
+            seen = set()
+        seen.add(p["l"])
+        out.append({"l": f"{group}{p['l']}", "m": p["m"]})
+    return out
 
 
 def cmd_build(args) -> int:
@@ -112,6 +151,7 @@ def cmd_build(args) -> int:
         if not ok:
             skipped.append(f"serial {m['serial']}: the parts need a label and a whole number of marks; left out")
             continue
+        parts = number_repeated_groups(parts)
         q_png = (out / m["q_file"]).read_bytes()
         ms_png = (out / m["ms_file"]).read_bytes()
         qs.append({"id": f"{args.chapter}-{m['serial']}", "n": m["serial"], "src": m["src"], "code": m["paper"], "oq": m["question_number"], "parts": parts,
@@ -125,6 +165,16 @@ def cmd_build(args) -> int:
     return 0
 
 
+def cmd_buildall(args) -> int:
+    """Build one pack per topic folder under --out (each folder has topic.txt, manifest.json, marks.json)."""
+    for folder in sorted(p for p in args.out.iterdir() if p.is_dir() and (p / "topic.txt").exists()):
+        topic = (folder / "topic.txt").read_text(encoding="utf-8").strip()
+        n, _, name = topic.partition(" ")
+        sub = type("A", (), {"out": folder, "chapter": int(n) if n.isdigit() else 0, "topic_name": f"{name} (Paper 2)"})()
+        cmd_build(sub)
+    return 0
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -135,10 +185,13 @@ def main() -> int:
     c.add_argument("--answers", required=True, type=Path)
     c.add_argument("--out", required=True, type=Path)
     c.add_argument("--max-width", type=int, default=1000)
+    c.add_argument("--only", default="", help="only PDFs whose file name contains this text, e.g. \"Paper 2\"")
     b = sub.add_parser("build")
     b.add_argument("--out", required=True, type=Path)
     b.add_argument("--topic-name", required=True)
     b.add_argument("--chapter", required=True, type=int)
+    ba = sub.add_parser("buildall")
+    ba.add_argument("--out", required=True, type=Path)
     args = ap.parse_args()
     try:
         args.out.resolve().relative_to(mp.PROJECT_ROOT)
@@ -146,7 +199,7 @@ def main() -> int:
         return 2
     except ValueError:
         pass
-    return cmd_cut(args) if args.cmd == "cut" else cmd_build(args)
+    return {"cut": cmd_cut, "build": cmd_build, "buildall": cmd_buildall}[args.cmd](args)
 
 
 if __name__ == "__main__":
