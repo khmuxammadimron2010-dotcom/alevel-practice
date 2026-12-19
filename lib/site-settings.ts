@@ -141,8 +141,8 @@ export const AA_UI = 3; // focus rings, chart lines, other interface parts
  * still match the stylesheet). `veil` is the colour of the veil layer (--veil-color) in that theme.
  */
 export const THEME_COLOURS = {
-  light: { text: "#14213d", muted: "#4b5a78", heading: "#0b1a45", bg: "#f5f8fe", surface: "#ffffff", surfaceTint: "#eaf0fd", onPrimary: "#ffffff", veil: "#f5f8fe" },
-  dark: { text: "#e6ecf8", muted: "#a9b6d3", heading: "#f4f7ff", bg: "#0a1224", surface: "#111c36", surfaceTint: "#1a2a50", onPrimary: "#ffffff", veil: "#0a1224" },
+  light: { text: "#14213d", muted: "#4b5a78", heading: "#0b1a45", bg: "#ffffff", surface: "#ffffff", surfaceTint: "#ececee", onPrimary: "#ffffff", veil: "#ffffff" },
+  dark: { text: "#e6ecf8", muted: "#a9b6d3", heading: "#f4f7ff", bg: "#000000", surface: "#101012", surfaceTint: "#1c1c20", onPrimary: "#ffffff", veil: "#000000" },
 } as const;
 
 /** The accent variables one preset sets, per theme. */

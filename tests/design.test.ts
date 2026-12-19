@@ -143,7 +143,7 @@ describe("light is the default; dark keeps the violet identity", () => {
   });
 
   it("light: the page is white or very pale blue, cards are white, and every scale colour is a blue", () => {
-    expect(colour("--bg")).toBe(colour("--violet-50"));
+    expect(colour("--bg")).toBe("#ffffff");
     expect(colour("--surface")).toBe("#ffffff");
     expect(luminance(colour("--bg"))).toBeGreaterThan(0.9);
     for (const [name] of light) {

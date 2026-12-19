@@ -32,11 +32,11 @@
   --violet-50: #f5f8fe;
 
   /* --- roles (LIGHT values). The dark block below gives every one of these a dark value. --- */
-  --bg: var(--violet-50); /* the page */
+  --bg: #ffffff; /* the page */
   --surface: var(--white); /* cards */
-  --surface-soft: var(--violet-50); /* very pale sections */
-  --surface-tint: var(--violet-100); /* table headings, hover */
-  --surface-strong: var(--violet-200); /* "marking" badge, selection */
+  --surface-soft: #f6f6f7; /* very pale sections */
+  --surface-tint: #ececee; /* table headings, hover */
+  --surface-strong: #dcdce0; /* "marking" badge, selection */
   --text: #14213d;
   --heading: var(--violet-950);
   --muted: #4b5a78;
@@ -56,7 +56,7 @@
   --shadow-sm: 0 1px 2px rgba(11, 26, 69, 0.06), 0 2px 8px -2px rgba(11, 26, 69, 0.08);
   --shadow-md: 0 10px 24px -10px rgba(11, 26, 69, 0.2);
   --shadow-lg: 0 18px 40px -16px rgba(11, 26, 69, 0.26);
-  --bg-glow: rgba(29, 78, 216, 0.09); /* the soft violet light at the top of the page */
+  --bg-glow: rgba(0, 0, 0, 0.04); /* the soft violet light at the top of the page */
   --bg-glow-2: rgba(59, 111, 224, 0.06);
   --shimmer: rgba(255, 255, 255, 0.65); /* the light band that sweeps over loading placeholders */
   --snow: #9db8f2; /* the falling snowflakes behind the page (a pale violet so they show on the light page) */
@@ -83,7 +83,7 @@
 
   /* the page background chosen on /admin/personalize: the veil over a photo, and the three gradients (pale violets, so
      text on the bare page keeps AA contrast; tests/design.test.ts checks every stop) */
-  --veil-color: var(--violet-50);
+  --veil-color: #ffffff;
   --grad-dawn-a: #e6eefc;
   --grad-dawn-b: #ffffff;
   --grad-dusk-a: #f1f5fd;
@@ -108,11 +108,11 @@
   color-scheme: dark;
 
   /* --- the dark palette: deep navy page, dark blue cards, bright blue accents --- */
-  --bg: #0a1224;
-  --surface: #111c36;
-  --surface-soft: #0d1730;
-  --surface-tint: #1a2a50;
-  --surface-strong: #26396b;
+  --bg: #000000;
+  --surface: #101012;
+  --surface-soft: #0a0a0b;
+  --surface-tint: #1c1c20;
+  --surface-strong: #2c2c32;
   --text: #e6ecf8;
   --heading: #f4f7ff;
   --muted: #a9b6d3;
@@ -132,7 +132,7 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 12px 28px -10px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 20px 44px -16px rgba(0, 0, 0, 0.7);
-  --bg-glow: rgba(79, 125, 240, 0.22);
+  --bg-glow: rgba(255, 255, 255, 0.06);
   --bg-glow-2: rgba(111, 148, 240, 0.12);
   --shimmer: rgba(143, 176, 247, 0.14);
   --snow: #dbe7ff;
@@ -147,7 +147,7 @@
 
   --picture-frame: #ffffff;
   --paper-rule: #1f2e55; /* ruled lines: just visible on the dark answer space */
-  --veil-color: #0a1224; /* deep violet veil over a photo in dark mode (the page colour) */
+  --veil-color: #000000; /* deep violet veil over a photo in dark mode (the page colour) */
   --grad-dawn-a: #14234a;
   --grad-dawn-b: #0a1224;
   --grad-dusk-a: #0a1224;
