@@ -11,13 +11,22 @@ function ago(seconds: number | null): string {
   return `${Math.round(seconds / 3600)} h ago`;
 }
 
+// "14:05" for today, otherwise "3 Dec, 14:05" (the teacher's own clock).
+function when(iso: string | null): string {
+  if (!iso) return "not yet";
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? `today ${time}` : `${d.toLocaleDateString([], { day: "numeric", month: "short" })}, ${time}`;
+}
+
 function Card({ s }: { s: LiveStudent }) {
   const word = s.status === "online" ? "Online" : s.status === "away" ? `Away ${s.awayForSeconds} s` : "Offline";
   return (
     <li className={`live-card live-card-${s.status}`}>
       <span className="live-name">{s.name}</span>
       <span className="live-status"><span className="live-dot" aria-hidden="true" />{word}</span>
-      {s.status === "offline" && <span className="live-meta">last seen {ago(s.lastSeenSecondsAgo)}</span>}
+      {s.status !== "offline" && s.enteredAt && <span className="live-meta">Came in {when(s.enteredAt)}</span>}
+      {s.status === "offline" && <span className="live-meta">Last online {s.lastOnlineAt ? when(s.lastOnlineAt) : ago(s.lastSeenSecondsAgo)}</span>}
       {s.topic && <span className="live-meta">In a test: {s.topic}</span>}
       {s.topic && (s.awayCount ?? 0) + (s.pasteBlocks ?? 0) > 0 && (
         <span className="live-meta">Left the page {s.awayCount} time{s.awayCount === 1 ? "" : "s"} · copy/paste blocked {s.pasteBlocks}</span>

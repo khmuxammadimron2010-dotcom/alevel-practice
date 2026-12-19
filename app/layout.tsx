@@ -33,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // themeColor tints the browser bar on phones. It must be a literal colour: it is the logo's main violet
 // (the same value as --violet-600 in app/globals.css; tests/design.test.ts checks they match).
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#623697" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#111111" };
 
 // The page frame: logo + school name + navigation that depends on who is logged in, and the footer.
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

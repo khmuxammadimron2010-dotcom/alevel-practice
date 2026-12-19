@@ -180,9 +180,9 @@ describe("minVeil: real WCAG maths over worst-case photo pixels, in both themes"
 });
 
 describe("accent presets", () => {
-  it("there are 5, the first is the exact logo violet #623697, and the 'logo' preset is the stylesheet's own palette", () => {
+  it("there are 5, the first is the black-and-white default #111111, and the 'logo' preset is the stylesheet's own palette", () => {
     expect(Object.keys(ACCENT_PRESETS).sort()).toEqual(ACCENT_OPTIONS.map((o) => o.value).sort());
-    expect(ACCENT_PRESETS.logo.light.primary).toBe("#623697");
+    expect(ACCENT_PRESETS.logo.light.primary).toBe("#111111");
     const map = { brand: "--brand", primary: "--primary", primaryHover: "--primary-hover", link: "--link", accent: "--accent", chart: "--chart", focusOutline: "--focus-outline" } as const;
     for (const theme of ["light", "dark"] as const) {
       for (const [key, variable] of Object.entries(map)) expect(ACCENT_PRESETS.logo[theme][key as keyof typeof map], `${theme} ${variable}`).toBe(cssColour(variable, theme));
@@ -200,12 +200,6 @@ describe("accent presets", () => {
         const p = ACCENT_PRESETS[key][theme];
         for (const c of [p.brand, p.primary, p.primaryHover, p.link, p.accent, p.chart, p.focusOutline]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
         expect(p.focusRing).toMatch(/^rgba\(\d{1,3}, \d{1,3}, \d{1,3}, 0?\.\d+\)$/);
-        // still violet-family (blue and red above green), never a random colour
-        for (const c of [p.brand, p.link, p.chart]) {
-          const [r2, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-          expect(b, `${key} ${theme} ${c}`).toBeGreaterThan(g);
-          expect(r2, `${key} ${theme} ${c}`).toBeGreaterThan(g);
-        }
       }
     });
   }

@@ -9,8 +9,23 @@ type StudentRow = { id: number; name: string; className: string | null };
 let cache: { at: number; rows: StudentRow[] } | null = null;
 const CACHE_MS = 30_000;
 
+let visitCache: { at: number; map: Map<number, { startedAt: Date; lastSeenAt: Date }> } | null = null;
+
 export function __resetLiveCache(): void {
   cache = null;
+  visitCache = null;
+}
+
+// The latest visit of every student (one query, kept for 5 seconds): "entered at" and "last online".
+async function latestVisits(now: number) {
+  if (visitCache && now - visitCache.at < 5_000) return visitCache.map;
+  const rows = await query<{ userId: number; startedAt: Date; lastSeenAt: Date }>(
+    `SELECT DISTINCT ON (user_id) user_id AS "userId", started_at AS "startedAt", last_seen_at AS "lastSeenAt"
+       FROM student_visits ORDER BY user_id, started_at DESC`,
+  );
+  const map = new Map(rows.map((r) => [r.userId, { startedAt: r.startedAt, lastSeenAt: r.lastSeenAt }]));
+  visitCache = { at: now, map };
+  return map;
 }
 
 async function students(now: number): Promise<StudentRow[]> {
@@ -23,7 +38,7 @@ async function students(now: number): Promise<StudentRow[]> {
 }
 
 export async function getLiveRoster(now: number = Date.now()): Promise<LiveStudent[]> {
-  const [rows, snap] = [await students(now), snapshotPresence(now)];
+  const [rows, snap, visits] = [await students(now), snapshotPresence(now), await latestVisits(now)];
   const live = new Map(snap.map((s) => [s.userId, s]));
 
   // The tests that online students have open (one query for all of them).
@@ -41,12 +56,17 @@ export async function getLiveRoster(now: number = Date.now()): Promise<LiveStude
   return rows.map((r) => {
     const s = live.get(r.id);
     const t = s && s.status !== "offline" ? tests.get(r.id) : undefined;
+    const v = visits.get(r.id);
+    const status = s ? s.status : "offline";
+    const lastOnline = s && s.status === "offline" ? new Date(now - s.lastSeenSecondsAgo * 1000) : v?.lastSeenAt;
     return {
       id: r.id,
       name: r.name,
       className: r.className,
       status: s ? s.status : "offline",
       lastSeenSecondsAgo: s ? s.lastSeenSecondsAgo : null,
+      enteredAt: v ? new Date(v.startedAt).toISOString() : null,
+      lastOnlineAt: status === "offline" && lastOnline ? new Date(lastOnline).toISOString() : null,
       awayForSeconds: s ? s.awayForSeconds : 0,
       topic: t?.topic ?? null,
       awayCount: t ? t.awayCount : null,

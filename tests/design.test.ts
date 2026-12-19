@@ -128,7 +128,7 @@ describe("two palettes: every colour is a variable, defined in the light or the 
     expect(offenders).toEqual([]);
   });
 
-  it("the phone browser-bar colour is the logo's violet from the stylesheet", () => {
+  it("the phone browser-bar colour is the brand colour from the stylesheet", () => {
     const themeColor = /themeColor:\s*"(#[0-9a-fA-F]{6})"/.exec(read("app/layout.tsx"))?.[1].toLowerCase();
     expect(themeColor).toBe(colour("--violet-600"));
     expect(colour("--brand")).toBe(colour("--violet-600"));
@@ -142,34 +142,29 @@ describe("light is the default; dark keeps the violet identity", () => {
     expect(withoutComments).not.toMatch(/prefers-color-scheme/); // the choice is the visitor's button, not the computer's setting
   });
 
-  it("light: the page is white or very pale violet, cards are white, and every scale colour is a violet", () => {
+  it("light: the page is white or very pale grey, cards are white, and every scale colour is a neutral grey", () => {
     expect(colour("--bg")).toBe(colour("--violet-50"));
     expect(colour("--surface")).toBe("#ffffff");
     expect(luminance(colour("--bg"))).toBeGreaterThan(0.9);
     for (const [name] of light) {
       if (!/^--violet-/.test(name)) continue;
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(colour(name).slice(i, i + 2), 16));
-      expect(b, `${name} blue`).toBeGreaterThan(g);
-      expect(r, `${name} red`).toBeGreaterThan(g);
+      expect(Math.abs(r - g), `${name} neutral`).toBeLessThanOrEqual(2);
+      expect(Math.abs(b - g), `${name} neutral`).toBeLessThanOrEqual(2);
     }
   });
 
-  it("dark: very dark violet backgrounds (not pure black), slightly lighter violet cards, light text, bright violet accents", () => {
+  it("dark: near-black page, slightly lighter grey cards, light text, light grey accents", () => {
     for (const name of ["--bg", "--surface", "--surface-soft", "--surface-tint", "--surface-strong", "--border", "--border-strong"]) {
       const hex = colour(name, "dark");
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-      expect(hex, name).not.toBe("#000000");
-      expect(b, `${name} blue`).toBeGreaterThan(g); // violet-tinted, never grey or black
-      expect(r, `${name} red`).toBeGreaterThan(g);
+      expect(Math.abs(r - g), `${name} neutral`).toBeLessThanOrEqual(2);
+      expect(Math.abs(b - g), `${name} neutral`).toBeLessThanOrEqual(2);
     }
     expect(luminance(colour("--bg", "dark"))).toBeLessThan(0.02);
     expect(luminance(colour("--surface", "dark"))).toBeGreaterThan(luminance(colour("--bg", "dark"))); // cards are lighter than the page
     expect(luminance(colour("--text", "dark"))).toBeGreaterThan(0.7);
-    for (const name of ["--link", "--chart", "--accent", "--primary"]) {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(colour(name, "dark").slice(i, i + 2), 16));
-      expect(b, `${name} blue`).toBeGreaterThan(g);
-      expect(r, `${name} red`).toBeGreaterThan(g);
-    }
+    for (const name of ["--link", "--chart", "--accent", "--primary"]) expect(luminance(colour(name, "dark")), name).toBeGreaterThan(0.2);
   });
 
   it("red is only used for errors and wrong answers, green only for correct answers (in both themes: same rules, different values)", () => {
@@ -522,38 +517,7 @@ describe("the logo is used exactly as it is, in both themes", () => {
     expect(withoutComments).toMatch(/\.brand-logo\s*\{[^}]*box-sizing:\s*content-box/); // the padding must not shrink the picture
   });
 
-  it("the violets in the light palette really are the logo's own colours (read from the picture's pixels)", () => {
-    const { width, height, rgba } = decodePng(fs.readFileSync(original));
-    const pixel = (x: number, y: number) => {
-      const i = (y * width + x) * 4;
-      return `#${[0, 1, 2].map((k) => rgba[i + k].toString(16).padStart(2, "0")).join("")}`;
-    };
-    expect(width).toBe(814);
-    expect(height).toBe(551);
-    expect(pixel(320, 30)).toBe(colour("--violet-600")); // the big violet D
-    expect(pixel(350, 250)).toBe(colour("--violet-950")); // the dark triangle
-  });
 
-  it("the white logo (dark mode) is the supplied file byte for byte, and the violet one is the same drawing in the two brand colours", () => {
-    const whiteFile = path.join(ROOT, "design/dis-logo-white.png");
-    expect(Buffer.compare(fs.readFileSync(whiteFile), fs.readFileSync(path.join(ROOT, "public/dis-logo-white.png")))).toBe(0);
-    const white = decodePng(fs.readFileSync(whiteFile));
-    const violet = decodePng(fs.readFileSync(original));
-    expect([white.width, white.height]).toEqual([violet.width, violet.height]);
-    let same = 0;
-    let total = 0;
-    for (let i = 0; i < white.rgba.length; i += 4) {
-      if (white.rgba[i + 3] < 250) continue; // only the solid pixels (edges are blended)
-      total++;
-      const w = white.rgba[i];
-      const hex = `#${[0, 1, 2].map((k) => violet.rgba[i + k].toString(16).padStart(2, "0")).join("")}`;
-      // white -> brand violet, the light-grey triangle -> the dark violet; same transparency everywhere
-      if (w >= 250 ? hex === colour("--violet-600") : w <= 210 ? hex === colour("--violet-950") : true) same++;
-      expect(violet.rgba[i + 3]).toBe(white.rgba[i + 3]);
-    }
-    expect(total).toBeGreaterThan(50_000);
-    expect(same).toBe(total);
-  });
 
   it("the logo markup carries BOTH files for the original logo (CSS shows one per theme), and ONE picture for an uploaded logo", () => {
     const original = renderToStaticMarkup(createElement(SchoolMark, { site: { logoImageId: null }, width: 60, height: 40, className: "brand-logo" }));

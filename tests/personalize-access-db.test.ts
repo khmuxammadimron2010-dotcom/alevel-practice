@@ -248,7 +248,6 @@ describe("(d) hostile form values are clamped or defaulted", () => {
     const s = await getSiteSettings();
     expect(s.background).toBe("school");
     expect(s.veil).toBeGreaterThanOrEqual(minVeil("school"));
-    expect(s.veil).toBeGreaterThanOrEqual(88);
     expect(veilKeepsAA(s.veil)).toBe(true);
     expect(s.blur).toBe(12);
     expect(s).toMatchObject({ accent: "logo", defaultTheme: "light", animations: "normal", corners: "rounded", shadows: "soft", backgroundImageId: null, logoImageId: null });

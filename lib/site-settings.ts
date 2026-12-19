@@ -58,18 +58,18 @@ export const BLUR_MAX = 12;
 export const BACKGROUND_OPTIONS: { value: BackgroundKind; label: string }[] = [
   { value: "none", label: "None (plain)" },
   { value: "school", label: "School photo" },
-  { value: "gradient-dawn", label: "Gradient: violet dawn" },
-  { value: "gradient-dusk", label: "Gradient: violet dusk" },
-  { value: "gradient-lilac", label: "Gradient: soft lilac" },
+  { value: "gradient-dawn", label: "Gradient: soft grey (light)" },
+  { value: "gradient-dusk", label: "Gradient: soft grey (dusk)" },
+  { value: "gradient-lilac", label: "Gradient: soft grey (pale)" },
   { value: "upload", label: "My own picture" },
 ];
 
 export const ACCENT_OPTIONS: { value: AccentKey; label: string }[] = [
-  { value: "logo", label: "Logo violet (#623697)" },
-  { value: "deep", label: "Deep violet" },
-  { value: "bright", label: "Bright violet" },
-  { value: "plum", label: "Plum" },
-  { value: "indigo", label: "Indigo violet" },
+  { value: "logo", label: "Black and white (default)" },
+  { value: "deep", label: "Pure black" },
+  { value: "bright", label: "Charcoal" },
+  { value: "plum", label: "Slate" },
+  { value: "indigo", label: "Navy" },
 ];
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -141,8 +141,8 @@ export const AA_UI = 3; // focus rings, chart lines, other interface parts
  * still match the stylesheet). `veil` is the colour of the veil layer (--veil-color) in that theme.
  */
 export const THEME_COLOURS = {
-  light: { text: "#2b1d44", muted: "#655a7c", heading: "#260844", bg: "#f9f6fd", surface: "#ffffff", surfaceTint: "#f0e9f9", onPrimary: "#ffffff", veil: "#f9f6fd" },
-  dark: { text: "#ece6f8", muted: "#b9acd1", heading: "#f7f3ff", bg: "#140a22", surface: "#1f1233", surfaceTint: "#2b1b47", onPrimary: "#ffffff", veil: "#140a22" },
+  light: { text: "#1a1a1a", muted: "#5c5c5c", heading: "#000000", bg: "#f7f7f7", surface: "#ffffff", surfaceTint: "#efefef", onPrimary: "#ffffff", veil: "#f7f7f7" },
+  dark: { text: "#ececec", muted: "#b0b0b0", heading: "#ffffff", bg: "#0b0b0b", surface: "#161616", surfaceTint: "#222222", onPrimary: "#111111", veil: "#0b0b0b" },
 } as const;
 
 /** The accent variables one preset sets, per theme. */
@@ -159,30 +159,30 @@ export interface AccentPalette {
 }
 
 /**
- * The violet presets. "logo" is exactly the stylesheet's own palette (#623697 = the logo's main violet).
+ * The accent presets. "logo" (the default) is exactly the stylesheet's own black-and-white palette.
  * Every preset keeps white button text, links on cards / the page and the focus ring at WCAG AA in BOTH themes
  * (accentContrast below computes it; a test asserts every preset passes).
  */
 export const ACCENT_PRESETS: Record<AccentKey, { light: AccentPalette; dark: AccentPalette }> = {
   logo: {
-    light: { brand: "#623697", primary: "#623697", primaryHover: "#3f1c6e", link: "#623697", accent: "#8058b3", chart: "#623697", focusOutline: "#623697", focusRing: "rgba(98, 54, 151, 0.28)" },
-    dark: { brand: "#7c4dc9", primary: "#7c4dc9", primaryHover: "#6b3bb8", link: "#c9b0f7", accent: "#9b7ae0", chart: "#a98af0", focusOutline: "#b79af3", focusRing: "rgba(169, 138, 240, 0.38)" },
+    light: { brand: "#111111", primary: "#111111", primaryHover: "#333333", link: "#111111", accent: "#666666", chart: "#111111", focusOutline: "#111111", focusRing: "rgba(0, 0, 0, 0.25)" },
+    dark: { brand: "#f2f2f2", primary: "#f2f2f2", primaryHover: "#d6d6d6", link: "#e0e0e0", accent: "#8a8a8a", chart: "#f2f2f2", focusOutline: "#ffffff", focusRing: "rgba(255, 255, 255, 0.35)" },
   },
   deep: {
-    light: { brand: "#4a2380", primary: "#4a2380", primaryHover: "#2f1257", link: "#4a2380", accent: "#6b44a3", chart: "#4a2380", focusOutline: "#4a2380", focusRing: "rgba(74, 35, 128, 0.3)" },
-    dark: { brand: "#7a4acc", primary: "#7a4acc", primaryHover: "#6538b5", link: "#c3a8f5", accent: "#9573dc", chart: "#a385ec", focusOutline: "#b293f0", focusRing: "rgba(163, 133, 236, 0.38)" },
+    light: { brand: "#000000", primary: "#000000", primaryHover: "#222222", link: "#000000", accent: "#555555", chart: "#000000", focusOutline: "#000000", focusRing: "rgba(0, 0, 0, 0.3)" },
+    dark: { brand: "#ffffff", primary: "#ffffff", primaryHover: "#e0e0e0", link: "#f0f0f0", accent: "#9a9a9a", chart: "#ffffff", focusOutline: "#ffffff", focusRing: "rgba(255, 255, 255, 0.4)" },
   },
   bright: {
-    light: { brand: "#7240b8", primary: "#7240b8", primaryHover: "#552c93", link: "#6a37b0", accent: "#8f63d0", chart: "#7240b8", focusOutline: "#7240b8", focusRing: "rgba(114, 64, 184, 0.28)" },
-    dark: { brand: "#8452d6", primary: "#8452d6", primaryHover: "#7040c2", link: "#d2bbfb", accent: "#a684ea", chart: "#b294f5", focusOutline: "#c0a4f8", focusRing: "rgba(178, 148, 245, 0.38)" },
+    light: { brand: "#2b2b2b", primary: "#2b2b2b", primaryHover: "#444444", link: "#2b2b2b", accent: "#707070", chart: "#2b2b2b", focusOutline: "#2b2b2b", focusRing: "rgba(0, 0, 0, 0.25)" },
+    dark: { brand: "#e6e6e6", primary: "#e6e6e6", primaryHover: "#cccccc", link: "#d6d6d6", accent: "#808080", chart: "#e6e6e6", focusOutline: "#f5f5f5", focusRing: "rgba(255, 255, 255, 0.35)" },
   },
   plum: {
-    light: { brand: "#7a2d7f", primary: "#7a2d7f", primaryHover: "#561b5a", link: "#7a2d7f", accent: "#9a4fa0", chart: "#7a2d7f", focusOutline: "#7a2d7f", focusRing: "rgba(122, 45, 127, 0.28)" },
-    dark: { brand: "#9c41a2", primary: "#9c41a2", primaryHover: "#83318a", link: "#eab3ef", accent: "#c27bc8", chart: "#d08fd6", focusOutline: "#dc9fe1", focusRing: "rgba(208, 143, 214, 0.38)" },
+    light: { brand: "#37474f", primary: "#37474f", primaryHover: "#263238", link: "#37474f", accent: "#607d8b", chart: "#37474f", focusOutline: "#37474f", focusRing: "rgba(55, 71, 79, 0.28)" },
+    dark: { brand: "#cfd8dc", primary: "#cfd8dc", primaryHover: "#b0bec5", link: "#cfd8dc", accent: "#78909c", chart: "#cfd8dc", focusOutline: "#eceff1", focusRing: "rgba(207, 216, 220, 0.38)" },
   },
   indigo: {
-    light: { brand: "#4b3aa8", primary: "#4b3aa8", primaryHover: "#33268a", link: "#4b3aa8", accent: "#6a5bc4", chart: "#4b3aa8", focusOutline: "#4b3aa8", focusRing: "rgba(75, 58, 168, 0.28)" },
-    dark: { brand: "#6655d8", primary: "#6655d8", primaryHover: "#4b3bb8", link: "#bfb5f8", accent: "#8f82e6", chart: "#a196ee", focusOutline: "#b1a7f3", focusRing: "rgba(161, 150, 238, 0.38)" },
+    light: { brand: "#1f2a44", primary: "#1f2a44", primaryHover: "#141c30", link: "#1f2a44", accent: "#4a5a80", chart: "#1f2a44", focusOutline: "#1f2a44", focusRing: "rgba(31, 42, 68, 0.28)" },
+    dark: { brand: "#c5cde6", primary: "#c5cde6", primaryHover: "#aab4d6", link: "#c5cde6", accent: "#7885ad", chart: "#c5cde6", focusOutline: "#e1e6f5", focusRing: "rgba(197, 205, 230, 0.38)" },
   },
 };
 
