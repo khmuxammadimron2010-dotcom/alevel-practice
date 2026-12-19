@@ -123,7 +123,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ attemp
             <p className="result-pending">{pendingText}</p>
           ) : (
             <p className={r.mark === r.maxMarks ? "result-good" : r.mark === 0 ? "result-bad" : "result-part"}>
-              {r.mark === r.maxMarks ? "✓" : r.mark === 0 ? "✗" : "◐"} {r.mark} / {r.maxMarks}
+              {r.mark === r.maxMarks ? "✓ Correct" : r.mark === 0 ? "✗ Wrong" : "◐ Partly correct"} · {r.mark} / {r.maxMarks}
               {r.needsReview && (
                 <>
                   <span className="badge badge-provisional">provisional</span>
