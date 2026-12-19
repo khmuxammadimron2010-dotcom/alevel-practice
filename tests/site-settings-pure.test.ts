@@ -145,7 +145,9 @@ describe("minVeil: real WCAG maths over worst-case photo pixels, in both themes"
     const v = minVeil("school") - 1;
     expect(veilKeepsAA(v)).toBe(false);
     const fails = (["light", "dark"] as const).some((theme) =>
-      ["#000000", "#ffffff"].some((pixel) => textsOnPage(theme).some((t) => contrastRatio(t, blend(THEME_COLOURS[theme].veil, pixel, v)) < AA_TEXT)),
+      ["#000000", "#ffffff"].some((pixel) =>
+        [...textsOnPage(theme), ...Object.values(ACCENT_PRESETS).map((p) => p[theme].link)].some((t) => contrastRatio(t, blend(THEME_COLOURS[theme].veil, pixel, v)) < AA_TEXT),
+      ),
     );
     expect(fails).toBe(true);
   });
@@ -180,9 +182,9 @@ describe("minVeil: real WCAG maths over worst-case photo pixels, in both themes"
 });
 
 describe("accent presets", () => {
-  it("there are 5, the first is the black-and-white default #111111, and the 'logo' preset is the stylesheet's own palette", () => {
+  it("there are 5, the first is the blue default #1d4ed8, and the 'logo' preset is the stylesheet's own palette", () => {
     expect(Object.keys(ACCENT_PRESETS).sort()).toEqual(ACCENT_OPTIONS.map((o) => o.value).sort());
-    expect(ACCENT_PRESETS.logo.light.primary).toBe("#111111");
+    expect(ACCENT_PRESETS.logo.light.primary).toBe("#1d4ed8");
     const map = { brand: "--brand", primary: "--primary", primaryHover: "--primary-hover", link: "--link", accent: "--accent", chart: "--chart", focusOutline: "--focus-outline" } as const;
     for (const theme of ["light", "dark"] as const) {
       for (const [key, variable] of Object.entries(map)) expect(ACCENT_PRESETS.logo[theme][key as keyof typeof map], `${theme} ${variable}`).toBe(cssColour(variable, theme));

@@ -58,24 +58,24 @@ export const BLUR_MAX = 12;
 export const BACKGROUND_OPTIONS: { value: BackgroundKind; label: string }[] = [
   { value: "none", label: "None (plain)" },
   { value: "school", label: "School photo" },
-  { value: "gradient-dawn", label: "Gradient: soft grey (light)" },
-  { value: "gradient-dusk", label: "Gradient: soft grey (dusk)" },
-  { value: "gradient-lilac", label: "Gradient: soft grey (pale)" },
+  { value: "gradient-dawn", label: "Gradient: soft blue (light)" },
+  { value: "gradient-dusk", label: "Gradient: soft blue (dusk)" },
+  { value: "gradient-lilac", label: "Gradient: soft blue (pale)" },
   { value: "upload", label: "My own picture" },
 ];
 
 export const ACCENT_OPTIONS: { value: AccentKey; label: string }[] = [
-  { value: "logo", label: "Black and white (default)" },
-  { value: "deep", label: "Pure black" },
-  { value: "bright", label: "Charcoal" },
-  { value: "plum", label: "Slate" },
-  { value: "indigo", label: "Navy" },
+  { value: "logo", label: "Blue (default)" },
+  { value: "deep", label: "Deep navy" },
+  { value: "bright", label: "Bright blue" },
+  { value: "plum", label: "Teal" },
+  { value: "indigo", label: "Indigo" },
 ];
 
 export const DEFAULT_SETTINGS: SiteSettings = {
   background: "school",
   backgroundImageId: null,
-  veil: 93, // the photo minimum is 88 (computed by minVeil); 93 stays clear of the "close to the minimum" warning
+  veil: 99, // the photo minimum is about 94 (computed by minVeil); 99 stays clear of the "close to the minimum" warning
   blur: 4,
   accent: "logo",
   schoolName: SCHOOL_NAME_DEFAULT,
@@ -141,8 +141,8 @@ export const AA_UI = 3; // focus rings, chart lines, other interface parts
  * still match the stylesheet). `veil` is the colour of the veil layer (--veil-color) in that theme.
  */
 export const THEME_COLOURS = {
-  light: { text: "#1a1a1a", muted: "#5c5c5c", heading: "#000000", bg: "#f7f7f7", surface: "#ffffff", surfaceTint: "#efefef", onPrimary: "#ffffff", veil: "#f7f7f7" },
-  dark: { text: "#ececec", muted: "#b0b0b0", heading: "#ffffff", bg: "#0b0b0b", surface: "#161616", surfaceTint: "#222222", onPrimary: "#111111", veil: "#0b0b0b" },
+  light: { text: "#14213d", muted: "#4b5a78", heading: "#0b1a45", bg: "#f5f8fe", surface: "#ffffff", surfaceTint: "#eaf0fd", onPrimary: "#ffffff", veil: "#f5f8fe" },
+  dark: { text: "#e6ecf8", muted: "#a9b6d3", heading: "#f4f7ff", bg: "#0a1224", surface: "#111c36", surfaceTint: "#1a2a50", onPrimary: "#ffffff", veil: "#0a1224" },
 } as const;
 
 /** The accent variables one preset sets, per theme. */
@@ -159,30 +159,30 @@ export interface AccentPalette {
 }
 
 /**
- * The accent presets. "logo" (the default) is exactly the stylesheet's own black-and-white palette.
+ * The accent presets. "logo" (the default) is exactly the stylesheet's own blue palette.
  * Every preset keeps white button text, links on cards / the page and the focus ring at WCAG AA in BOTH themes
  * (accentContrast below computes it; a test asserts every preset passes).
  */
 export const ACCENT_PRESETS: Record<AccentKey, { light: AccentPalette; dark: AccentPalette }> = {
   logo: {
-    light: { brand: "#111111", primary: "#111111", primaryHover: "#333333", link: "#111111", accent: "#666666", chart: "#111111", focusOutline: "#111111", focusRing: "rgba(0, 0, 0, 0.25)" },
-    dark: { brand: "#f2f2f2", primary: "#f2f2f2", primaryHover: "#d6d6d6", link: "#e0e0e0", accent: "#8a8a8a", chart: "#f2f2f2", focusOutline: "#ffffff", focusRing: "rgba(255, 255, 255, 0.35)" },
+    light: { brand: "#1d4ed8", primary: "#1d4ed8", primaryHover: "#1e3a8a", link: "#1d4ed8", accent: "#3b6fe0", chart: "#1d4ed8", focusOutline: "#1d4ed8", focusRing: "rgba(29, 78, 216, 0.28)" },
+    dark: { brand: "#3563e0", primary: "#3563e0", primaryHover: "#2a52c4", link: "#a9c1fb", accent: "#6f94f0", chart: "#8fb0f7", focusOutline: "#9bb8f9", focusRing: "rgba(143, 176, 247, 0.38)" },
   },
   deep: {
-    light: { brand: "#000000", primary: "#000000", primaryHover: "#222222", link: "#000000", accent: "#555555", chart: "#000000", focusOutline: "#000000", focusRing: "rgba(0, 0, 0, 0.3)" },
-    dark: { brand: "#ffffff", primary: "#ffffff", primaryHover: "#e0e0e0", link: "#f0f0f0", accent: "#9a9a9a", chart: "#ffffff", focusOutline: "#ffffff", focusRing: "rgba(255, 255, 255, 0.4)" },
+    light: { brand: "#1e3a8a", primary: "#1e3a8a", primaryHover: "#172c6b", link: "#1e3a8a", accent: "#4466b8", chart: "#1e3a8a", focusOutline: "#1e3a8a", focusRing: "rgba(30, 58, 138, 0.3)" },
+    dark: { brand: "#4268d8", primary: "#4268d8", primaryHover: "#3555bd", link: "#b4c9fb", accent: "#7798ee", chart: "#9bb8f9", focusOutline: "#a8c0fa", focusRing: "rgba(155, 184, 249, 0.38)" },
   },
   bright: {
-    light: { brand: "#2b2b2b", primary: "#2b2b2b", primaryHover: "#444444", link: "#2b2b2b", accent: "#707070", chart: "#2b2b2b", focusOutline: "#2b2b2b", focusRing: "rgba(0, 0, 0, 0.25)" },
-    dark: { brand: "#e6e6e6", primary: "#e6e6e6", primaryHover: "#cccccc", link: "#d6d6d6", accent: "#808080", chart: "#e6e6e6", focusOutline: "#f5f5f5", focusRing: "rgba(255, 255, 255, 0.35)" },
+    light: { brand: "#2563eb", primary: "#2563eb", primaryHover: "#1d4ed8", link: "#1d4fd6", accent: "#5b8def", chart: "#2563eb", focusOutline: "#2563eb", focusRing: "rgba(37, 99, 235, 0.28)" },
+    dark: { brand: "#3361e0", primary: "#3361e0", primaryHover: "#284fc4", link: "#b8cefc", accent: "#7ea1f2", chart: "#9dbbf9", focusOutline: "#abc3fa", focusRing: "rgba(157, 187, 249, 0.38)" },
   },
   plum: {
-    light: { brand: "#37474f", primary: "#37474f", primaryHover: "#263238", link: "#37474f", accent: "#607d8b", chart: "#37474f", focusOutline: "#37474f", focusRing: "rgba(55, 71, 79, 0.28)" },
-    dark: { brand: "#cfd8dc", primary: "#cfd8dc", primaryHover: "#b0bec5", link: "#cfd8dc", accent: "#78909c", chart: "#cfd8dc", focusOutline: "#eceff1", focusRing: "rgba(207, 216, 220, 0.38)" },
+    light: { brand: "#0f766e", primary: "#0f766e", primaryHover: "#0b5a54", link: "#0f766e", accent: "#2a9d93", chart: "#0f766e", focusOutline: "#0f766e", focusRing: "rgba(15, 118, 110, 0.28)" },
+    dark: { brand: "#137a71", primary: "#137a71", primaryHover: "#0f665e", link: "#8fe0d6", accent: "#4cbcb0", chart: "#6fd3c8", focusOutline: "#8fe0d6", focusRing: "rgba(111, 211, 200, 0.38)" },
   },
   indigo: {
-    light: { brand: "#1f2a44", primary: "#1f2a44", primaryHover: "#141c30", link: "#1f2a44", accent: "#4a5a80", chart: "#1f2a44", focusOutline: "#1f2a44", focusRing: "rgba(31, 42, 68, 0.28)" },
-    dark: { brand: "#c5cde6", primary: "#c5cde6", primaryHover: "#aab4d6", link: "#c5cde6", accent: "#7885ad", chart: "#c5cde6", focusOutline: "#e1e6f5", focusRing: "rgba(197, 205, 230, 0.38)" },
+    light: { brand: "#4338ca", primary: "#4338ca", primaryHover: "#3730a3", link: "#4338ca", accent: "#6b60dd", chart: "#4338ca", focusOutline: "#4338ca", focusRing: "rgba(67, 56, 202, 0.28)" },
+    dark: { brand: "#6a5fe8", primary: "#6a5fe8", primaryHover: "#5a4fd4", link: "#c0bbfa", accent: "#8f87ec", chart: "#a39df3", focusOutline: "#b3aef6", focusRing: "rgba(163, 157, 243, 0.38)" },
   },
 };
 

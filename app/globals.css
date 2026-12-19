@@ -21,15 +21,15 @@
 
   /* --- the light palette (from the logo) --- */
   --white: #ffffff;
-  --violet-950: #000000; /* logo dark */
-  --violet-800: #333333;
-  --violet-700: #444444;
-  --violet-600: #111111; /* BRAND violet: the logo's main colour */
-  --violet-500: #666666;
-  --violet-300: #c4c4c4;
-  --violet-200: #e2e2e2;
-  --violet-100: #efefef;
-  --violet-50: #f7f7f7;
+  --violet-950: #0b1a45; /* logo dark */
+  --violet-800: #1e3a8a;
+  --violet-700: #1e40af;
+  --violet-600: #1d4ed8; /* BRAND violet: the logo's main colour */
+  --violet-500: #3b6fe0;
+  --violet-300: #bfd0f5;
+  --violet-200: #dbe5fb;
+  --violet-100: #eaf0fd;
+  --violet-50: #f5f8fe;
 
   /* --- roles (LIGHT values). The dark block below gives every one of these a dark value. --- */
   --bg: var(--violet-50); /* the page */
@@ -37,9 +37,9 @@
   --surface-soft: var(--violet-50); /* very pale sections */
   --surface-tint: var(--violet-100); /* table headings, hover */
   --surface-strong: var(--violet-200); /* "marking" badge, selection */
-  --text: #1a1a1a;
+  --text: #14213d;
   --heading: var(--violet-950);
-  --muted: #5c5c5c;
+  --muted: #4b5a78;
   --border: var(--violet-200); /* soft borders, chart grid */
   --border-strong: var(--violet-300); /* field and button borders */
   --brand: var(--violet-600); /* solid violet: accent bars, solid badges */
@@ -52,14 +52,14 @@
   --ink-soft: var(--violet-700); /* softer violet text: partly-right marks, provisional */
   --chart: var(--violet-600); /* chart lines, dots, bars */
   --focus-outline: var(--violet-600);
-  --focus-ring: rgba(0, 0, 0, 0.25); /* the violet glow */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px -2px rgba(0, 0, 0, 0.08);
-  --shadow-md: 0 10px 24px -10px rgba(0, 0, 0, 0.2);
-  --shadow-lg: 0 18px 40px -16px rgba(0, 0, 0, 0.26);
-  --bg-glow: rgba(0, 0, 0, 0.05); /* the soft violet light at the top of the page */
-  --bg-glow-2: rgba(0, 0, 0, 0.03);
+  --focus-ring: rgba(29, 78, 216, 0.28); /* the violet glow */
+  --shadow-sm: 0 1px 2px rgba(11, 26, 69, 0.06), 0 2px 8px -2px rgba(11, 26, 69, 0.08);
+  --shadow-md: 0 10px 24px -10px rgba(11, 26, 69, 0.2);
+  --shadow-lg: 0 18px 40px -16px rgba(11, 26, 69, 0.26);
+  --bg-glow: rgba(29, 78, 216, 0.09); /* the soft violet light at the top of the page */
+  --bg-glow-2: rgba(59, 111, 224, 0.06);
   --shimmer: rgba(255, 255, 255, 0.65); /* the light band that sweeps over loading placeholders */
-  --snow: #bdbdbd; /* the falling snowflakes behind the page (a pale violet so they show on the light page) */
+  --snow: #9db8f2; /* the falling snowflakes behind the page (a pale violet so they show on the light page) */
 
   /* meaning: red for errors / wrong answers, green for correct answers (only there) */
   --danger: #b42318;
@@ -84,12 +84,12 @@
   /* the page background chosen on /admin/personalize: the veil over a photo, and the three gradients (pale violets, so
      text on the bare page keeps AA contrast; tests/design.test.ts checks every stop) */
   --veil-color: var(--violet-50);
-  --grad-dawn-a: #eeeeee;
+  --grad-dawn-a: #e6eefc;
   --grad-dawn-b: #ffffff;
-  --grad-dusk-a: #f6f6f6;
-  --grad-dusk-b: #e8e8e8;
-  --grad-lilac-a: #f2f2f2;
-  --grad-lilac-b: #fafafa;
+  --grad-dusk-a: #f1f5fd;
+  --grad-dusk-b: #dfe8fa;
+  --grad-lilac-a: #edf2fd;
+  --grad-lilac-b: #f8faff;
 
   /* --- settings from /admin/personalize (the same in both themes). These are only the fallbacks: the <style
      id="site-settings"> in app/layout.tsx sets the real values (lib/site-settings.ts settingsCss). --- */
@@ -107,35 +107,35 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* --- the dark palette: near-black page, dark grey cards, white / light grey accents --- */
-  --bg: #0b0b0b;
-  --surface: #161616;
-  --surface-soft: #101010;
-  --surface-tint: #222222;
-  --surface-strong: #333333;
-  --text: #ececec;
-  --heading: #ffffff;
-  --muted: #b0b0b0;
-  --border: #2c2c2c;
-  --border-strong: #4a4a4a;
-  --brand: #f2f2f2;
-  --primary: #f2f2f2;
-  --primary-hover: #d6d6d6;
-  --on-primary: #111111;
-  --link: #e0e0e0;
-  --accent: #8a8a8a;
-  --ink: #e6e6e6;
-  --ink-soft: #cfcfcf;
-  --chart: #f2f2f2;
-  --focus-outline: #ffffff;
-  --focus-ring: rgba(255, 255, 255, 0.35);
+  /* --- the dark palette: deep navy page, dark blue cards, bright blue accents --- */
+  --bg: #0a1224;
+  --surface: #111c36;
+  --surface-soft: #0d1730;
+  --surface-tint: #1a2a50;
+  --surface-strong: #26396b;
+  --text: #e6ecf8;
+  --heading: #f4f7ff;
+  --muted: #a9b6d3;
+  --border: #223157;
+  --border-strong: #3a4f85;
+  --brand: #3563e0;
+  --primary: #3563e0;
+  --primary-hover: #2a52c4;
+  --on-primary: #ffffff;
+  --link: #a9c1fb;
+  --accent: #6f94f0;
+  --ink: #cfdcfb;
+  --ink-soft: #b8cbfa;
+  --chart: #8fb0f7;
+  --focus-outline: #9bb8f9;
+  --focus-ring: rgba(143, 176, 247, 0.38);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 12px 28px -10px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 20px 44px -16px rgba(0, 0, 0, 0.7);
-  --bg-glow: rgba(255, 255, 255, 0.06);
-  --bg-glow-2: rgba(255, 255, 255, 0.03);
-  --shimmer: rgba(255, 255, 255, 0.08);
-  --snow: #ffffff;
+  --bg-glow: rgba(79, 125, 240, 0.22);
+  --bg-glow-2: rgba(111, 148, 240, 0.12);
+  --shimmer: rgba(143, 176, 247, 0.14);
+  --snow: #dbe7ff;
 
   --danger: #ff9a91;
   --danger-bg: #3d1823;
@@ -146,15 +146,15 @@
   --warning-border: #8a6420;
 
   --picture-frame: #ffffff;
-  --paper-rule: #2e2e2e; /* ruled lines: just visible on the dark answer space */
-  --veil-color: #0b0b0b; /* deep violet veil over a photo in dark mode (the page colour) */
-  --grad-dawn-a: #1c1c1c;
-  --grad-dawn-b: #0b0b0b;
-  --grad-dusk-a: #0b0b0b;
-  --grad-dusk-b: #202020;
-  --grad-lilac-a: #171717;
-  --grad-lilac-b: #0e0e0e;
-  --tile-bg: #f2f2f2;
+  --paper-rule: #1f2e55; /* ruled lines: just visible on the dark answer space */
+  --veil-color: #0a1224; /* deep violet veil over a photo in dark mode (the page colour) */
+  --grad-dawn-a: #14234a;
+  --grad-dawn-b: #0a1224;
+  --grad-dusk-a: #0a1224;
+  --grad-dusk-b: #182a58;
+  --grad-lilac-a: #101d3e;
+  --grad-lilac-b: #0b1428;
+  --tile-bg: #eaf0fd;
   --tile-pad: 0.3rem;
   --tile-pad-lg: 0.9rem;
   --tile-radius: 12px; /* the pale badge is a rounded square */

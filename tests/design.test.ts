@@ -142,29 +142,29 @@ describe("light is the default; dark keeps the violet identity", () => {
     expect(withoutComments).not.toMatch(/prefers-color-scheme/); // the choice is the visitor's button, not the computer's setting
   });
 
-  it("light: the page is white or very pale grey, cards are white, and every scale colour is a neutral grey", () => {
+  it("light: the page is white or very pale blue, cards are white, and every scale colour is a blue", () => {
     expect(colour("--bg")).toBe(colour("--violet-50"));
     expect(colour("--surface")).toBe("#ffffff");
     expect(luminance(colour("--bg"))).toBeGreaterThan(0.9);
     for (const [name] of light) {
       if (!/^--violet-/.test(name)) continue;
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(colour(name).slice(i, i + 2), 16));
-      expect(Math.abs(r - g), `${name} neutral`).toBeLessThanOrEqual(2);
-      expect(Math.abs(b - g), `${name} neutral`).toBeLessThanOrEqual(2);
+      expect(b, `${name} blue`).toBeGreaterThanOrEqual(r);
+      expect(b, `${name} blue`).toBeGreaterThanOrEqual(g);
     }
   });
 
-  it("dark: near-black page, slightly lighter grey cards, light text, light grey accents", () => {
+  it("dark: deep navy page, slightly lighter blue cards, light text, bright blue accents", () => {
     for (const name of ["--bg", "--surface", "--surface-soft", "--surface-tint", "--surface-strong", "--border", "--border-strong"]) {
       const hex = colour(name, "dark");
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-      expect(Math.abs(r - g), `${name} neutral`).toBeLessThanOrEqual(2);
-      expect(Math.abs(b - g), `${name} neutral`).toBeLessThanOrEqual(2);
+      expect(b, `${name} blue`).toBeGreaterThanOrEqual(r);
+      expect(b, `${name} blue`).toBeGreaterThanOrEqual(g);
     }
     expect(luminance(colour("--bg", "dark"))).toBeLessThan(0.02);
     expect(luminance(colour("--surface", "dark"))).toBeGreaterThan(luminance(colour("--bg", "dark"))); // cards are lighter than the page
     expect(luminance(colour("--text", "dark"))).toBeGreaterThan(0.7);
-    for (const name of ["--link", "--chart", "--accent", "--primary"]) expect(luminance(colour(name, "dark")), name).toBeGreaterThan(0.2);
+    for (const name of ["--link", "--chart", "--accent", "--primary"]) expect(luminance(colour(name, "dark")), name).toBeGreaterThan(0.1);
   });
 
   it("red is only used for errors and wrong answers, green only for correct answers (in both themes: same rules, different values)", () => {

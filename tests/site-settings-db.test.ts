@@ -133,7 +133,7 @@ describe("saving and resetting", () => {
   it("picture ids must point at a stored picture of the right kind", async () => {
     const bg = await storeSiteImage("background", await png(400, 300), adminId);
     const logo = await storeSiteImage("logo", await png(100, 100), adminId);
-    const ok = await saveSiteSettings({ ...DEFAULT_SETTINGS, background: "upload", backgroundImageId: bg, logoImageId: logo, veil: 95 }, adminId);
+    const ok = await saveSiteSettings({ ...DEFAULT_SETTINGS, background: "upload", backgroundImageId: bg, logoImageId: logo, veil: 99 }, adminId);
     expect(ok.settings).toMatchObject({ background: "upload", backgroundImageId: bg, logoImageId: logo });
     expect(ok.warnings).toEqual([]);
     const swapped = await saveSiteSettings({ ...DEFAULT_SETTINGS, background: "upload", backgroundImageId: logo, logoImageId: bg }, adminId);
