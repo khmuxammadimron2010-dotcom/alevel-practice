@@ -88,6 +88,7 @@ describe("the OpenRouter marker", () => {
     expect(out.usage).toEqual({ inputTokens: 3, outputTokens: 2 });
     expect(seen!.headers.Authorization).toBe("Bearer k-test");
     expect(seen!.body).not.toContain("k-test");
+    expect(JSON.parse(seen!.body).provider).toEqual({ data_collection: "deny" }); // only providers that do not store / train on the data
     expect(seen!.body).toContain("</ student_answer"); // the answer cannot close its own fence
     const bad = createOpenRouterMarker({ apiKey: "k", model: "m", fetchImpl: async () => ({ ok: false, status: 402, json: async () => ({}) }) });
     await expect(bad.mark({ questionText: "Q", maxMarks: 1, questionImage: null, schemePoints: null, schemeImage: null, answerText: "A" })).rejects.toMatchObject({ status: 402 });

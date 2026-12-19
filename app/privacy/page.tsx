@@ -59,8 +59,14 @@ export default async function PrivacyPage() {
         <>
           <h2>Who marks your tests</h2>
           <p>
-            Your teachers read your answers and give the marks. Answers are not sent to an AI service for marking at the moment.
+            Your teachers read your answers and give the marks. Answers are never marked by an AI on its own.
             Written answers in tests that were marked automatically earlier were sent to Anthropic&apos;s Claude AI service.
+          </p>
+          <p>
+            A teacher can press a button to ask an AI helper for a suggested mark. Then the question, the marking scheme and
+            your written answer (without your name) are sent through OpenRouter to an AI model such as Google Gemini. The
+            suggestion is only shown to the teacher, who decides the mark. The site asks for providers that do not store or
+            train on this data, but their own privacy rules also apply.
           </p>
         </>
       ) : (

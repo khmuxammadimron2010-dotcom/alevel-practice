@@ -52,7 +52,7 @@ export function createOpenRouterMarker(opts: { apiKey: string; model: string; fe
       const res = await doFetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json", "X-Title": "Practice site marking helper" },
-        body: JSON.stringify({ model: opts.model, messages: buildOpenRouterMessages(job), response_format: { type: "json_object" }, max_tokens: 3000 }),
+        body: JSON.stringify({ model: opts.model, messages: buildOpenRouterMessages(job), response_format: { type: "json_object" }, max_tokens: 3000, provider: { data_collection: "deny" } }),
         signal: AbortSignal.timeout(60_000),
       });
       if (!res.ok) throw Object.assign(new Error(`OpenRouter answered ${res.status}`), { status: res.status });
