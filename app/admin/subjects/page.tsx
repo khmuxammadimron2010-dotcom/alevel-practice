@@ -13,10 +13,6 @@ export default async function SubjectsPage() {
     <div>
       <p><Link href="/admin">← Admin</Link></p>
       <h1>Subjects</h1>
-      <p className="muted">
-        Create a subject here first, then pick it when you upload or add questions.
-        Topics appear on their own the first time a question uses them.
-      </p>
 
       <div className="card section">
         <h2>Add a subject</h2>

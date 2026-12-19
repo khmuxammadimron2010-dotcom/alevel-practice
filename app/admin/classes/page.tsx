@@ -14,11 +14,6 @@ export default async function ClassesPage() {
     <div>
       <p><Link href="/admin">← {isAdmin ? "Admin" : "Dashboard"}</Link></p>
       <h1>Classes</h1>
-      <p className="muted">
-        {isAdmin
-          ? "Students tick one of these classes when they register. Open a class to see how it is doing."
-          : "Open a class to see how it is doing."}
-      </p>
 
       {isAdmin && (
         <div className="card section">
