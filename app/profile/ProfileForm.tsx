@@ -66,7 +66,7 @@ export function ProfileForm({ hasPicture }: { hasPicture: boolean }) {
         )}
       </div>
       <p id="pf-privacy" className="muted pf-help">
-        Teachers and the Main Admin can see your picture. Other students cannot. It is shrunk to a small square and its
+        Teachers can see your picture. Other students cannot. It is shrunk to a small square and its
         location and camera details are removed. <Link href="/privacy">Read more</Link>.
       </p>
       {message && (

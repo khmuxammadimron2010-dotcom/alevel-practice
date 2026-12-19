@@ -41,7 +41,7 @@ export const GOOGLE_MESSAGES: Record<GoogleErrorCode, string> = {
   invalid: "We could not confirm your Google sign-in. Please try again.",
   unverified: "Google says your email address is not verified, so we cannot use that account.",
   domain: "That Google account is not allowed here. Please use your school Google account.",
-  admin: "The Hakimov account cannot sign in with Google. Please use your email and password.",
+  admin: "This account cannot sign in with Google. Please use your email and password.",
   mismatch: "That email address is linked to a different Google account. Please use your email and password.",
   noaccount: "No account uses that Google email yet. Please register first.",
   exists: "An account with that email already exists. Please log in instead.",

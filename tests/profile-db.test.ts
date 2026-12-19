@@ -217,7 +217,7 @@ describe("(d) the Privacy page is public", () => {
     expect(text).toMatch(/picture/i);
     expect(text).toMatch(/Other students cannot see it/);
     expect(text).toMatch(/Anthropic/);
-    expect(text).toMatch(/Main Admin/);
+    expect(text).toMatch(/school/);
   });
 });
 

@@ -51,7 +51,7 @@ export async function uploadQuestionsAction(_prev: ImportState, formData: FormDa
     // A teacher's file contains a row that would change someone else's question: nothing is saved, and the row is named.
     if (err instanceof NotYourQuestionError) {
       return {
-        errors: [{ row: err.row, message: "This question already exists and belongs to someone else (or to nobody yet), so you cannot change it. Ask the Hakimov." }],
+        errors: [{ row: err.row, message: "This question already exists and belongs to someone else (or to nobody yet), so you cannot change it. Ask the school office." }],
         errorCount: 1,
       };
     }

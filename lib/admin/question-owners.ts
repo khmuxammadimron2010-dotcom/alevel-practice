@@ -24,7 +24,7 @@ export async function findAssignableTeacher(id: number): Promise<StaffOption | n
 
 /** For the owner filter on the question list: everybody who can own a question (the Hakimov and teachers). */
 export async function listOwnerOptions(): Promise<StaffOption[]> {
-  return query<StaffOption>("SELECT id, name FROM users WHERE role IN ('admin', 'teacher') ORDER BY lower(name), id");
+  return query<StaffOption>("SELECT id, CASE WHEN role = 'admin' THEN 'School' ELSE name END AS name FROM users WHERE role IN ('admin', 'teacher') ORDER BY lower(name), id");
 }
 
 /** The WHERE for "these questions that do not already belong to this teacher", for the chosen scope. Values are parameters. */

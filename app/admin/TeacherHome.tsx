@@ -38,7 +38,7 @@ export async function TeacherHome() {
       </header>
 
       {subjects && subjects.length === 0 && (
-        <p className="notice-amber adm-alert" role="status">Ask the Hakimov to choose your subjects.</p>
+        <p className="notice-amber adm-alert" role="status">Ask the school office to choose your subjects.</p>
       )}
       {subjects && subjects.length > 0 && (
         <section className="card adm-card adm-block">
@@ -60,7 +60,7 @@ export async function TeacherHome() {
       {home.classes.length === 0 ? (
         <div className="card section">
           <h2>No classes yet</h2>
-          <p className="muted">There are no classes yet. The Hakimov creates them.</p>
+          <p className="muted">There are no classes yet. The school office creates them.</p>
         </div>
       ) : (
         <>

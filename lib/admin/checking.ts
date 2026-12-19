@@ -148,7 +148,7 @@ export type CheckAccess = {
 export async function getCheckAccess(viewerId: number, attemptId: number): Promise<CheckAccess | null> {
   if (!teachersMarkEverything()) return null;
   const rows = await query<{ status: string; finishedAt: Date | null; checkedByName: string | null; checkedAt: Date | null; awayCount: number; awaySeconds: number; pasteBlocks: number; copyBlocks: number }>(
-    `SELECT a.status, a.finished_at AS "finishedAt", cb.name AS "checkedByName", a.checked_at AS "checkedAt",
+    `SELECT a.status, a.finished_at AS "finishedAt", CASE WHEN cb.role = 'admin' THEN 'School' ELSE cb.name END AS "checkedByName", a.checked_at AS "checkedAt",
             a.away_count AS "awayCount", a.away_seconds AS "awaySeconds", a.paste_blocks AS "pasteBlocks", a.copy_blocks AS "copyBlocks"
        FROM attempts a
        LEFT JOIN users cb ON cb.id = a.checked_by

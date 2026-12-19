@@ -35,7 +35,7 @@ function Card({ s }: { s: LiveStudent }) {
   );
 }
 
-export function LiveBoard() {
+export function LiveBoard({ who = "students" }: { who?: "students" | "teachers" }) {
   const [students, setStudents] = useState<LiveStudent[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [classFilter, setClassFilter] = useState("");
@@ -45,7 +45,7 @@ export function LiveBoard() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function load() {
       try {
-        const res = await fetch("/admin/live/data", { cache: "no-store" });
+        const res = await fetch(who === "teachers" ? "/admin/live/data?who=teachers" : "/admin/live/data", { cache: "no-store" });
         if (!res.ok) throw new Error("bad answer");
         const data = (await res.json()) as LiveStudent[];
         if (!stopped) {
@@ -62,13 +62,13 @@ export function LiveBoard() {
       stopped = true;
       if (timer) clearTimeout(timer);
     };
-  }, []);
+  }, [who]);
 
   const classes = useMemo(() => [...new Set((students ?? []).map((s) => s.className ?? "No class"))].sort(), [students]);
   const shown = (students ?? []).filter((s) => classFilter === "" || (s.className ?? "No class") === classFilter);
   const groups = new Map<string, LiveStudent[]>();
   for (const s of shown) {
-    const key = s.className ?? "No class";
+    const key = s.className ?? (who === "teachers" ? "Teachers" : "No class");
     groups.set(key, [...(groups.get(key) ?? []), s]);
   }
   const count = (status: LiveStudent["status"]) => shown.filter((s) => s.status === status).length;
@@ -94,7 +94,7 @@ export function LiveBoard() {
         </span>
         {failed && <span className="error" role="alert">Connection lost. Trying again…</span>}
       </div>
-      {groups.size === 0 && <p className="muted">There are no students yet.</p>}
+      {groups.size === 0 && <p className="muted">There are no {who} yet.</p>}
       {[...groups.entries()].map(([name, list]) => (
         <section key={name}>
           <h2 className="live-class">{name}</h2>

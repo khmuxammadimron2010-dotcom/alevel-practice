@@ -30,7 +30,7 @@ export default async function PrivacyPage() {
       <h2>Who can see a profile picture</h2>
       <ul>
         <li>You can see your own picture.</li>
-        <li>Teachers and the Main Admin can see it.</li>
+        <li>Teachers can see it.</li>
         <li>Other students cannot see it. They see the standard student logo instead.</li>
         <li>Visitors who are not logged in cannot see it.</li>
       </ul>
@@ -44,8 +44,8 @@ export default async function PrivacyPage() {
 
       <h2>Removing your picture</h2>
       <p>
-        Open <Link href="/profile">My profile</Link> and choose &quot;Remove my picture&quot;, or ask the Main Admin to remove it.
-        The Main Admin can also switch personal pictures off for everyone: stored pictures are then hidden and the standard logo
+        Open <Link href="/profile">My profile</Link> and choose &quot;Remove my picture&quot;, or ask the school office to remove it.
+        The school can also switch personal pictures off for everyone: stored pictures are then hidden and the standard logo
         is shown.
       </p>
 
@@ -82,7 +82,7 @@ export default async function PrivacyPage() {
         </>
       )}
 
-      <p className="notice-amber">Ask your school office or the Main Admin if you have questions about your data.</p>
+      <p className="notice-amber">Ask your school office if you have questions about your data.</p>
     </div>
   );
 }

@@ -66,7 +66,7 @@ export async function checkCreationLimits(type: AccountType, ip: string): Promis
     const day = 24 * 60 * 60;
     const perIp = await consumeRateLimit(`register:teacher:ip:${ip}`, LIMITS.teacherRegisterPerIp, day);
     const global = await consumeRateLimit("register:teacher:global", LIMITS.teacherRegisterGlobal, day);
-    if (!perIp || !global) return "Too many teacher requests were sent from this network today. Please try again tomorrow, or ask the Hakimov.";
+    if (!perIp || !global) return "Too many teacher requests were sent from this network today. Please try again tomorrow, or ask the school office.";
   }
   if (!(await consumeRateLimit(`register:ok:ip:${ip}`, LIMITS.registerSuccessPerIp, WINDOW_SECONDS))) {
     return "Too many accounts created from this network. Please try again later.";

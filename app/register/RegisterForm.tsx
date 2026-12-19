@@ -74,10 +74,10 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
       ) : (
         <>
           <label>
-            What do you teach? <span className="muted">(optional, the Hakimov reads this)</span>
+            What do you teach? <span className="muted">(optional, the school reads this)</span>
             <textarea name="note" rows={3} maxLength={500} defaultValue={values?.note} />
           </label>
-          <p className="muted pub-note">A teacher account must be approved by the Hakimov before you can use the site. You do not need a class access code.</p>
+          <p className="muted pub-note">A teacher account must be approved by the school before you can use the site. You do not need a class access code.</p>
         </>
       )}
 
@@ -95,7 +95,7 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
           <p className="muted pub-note">
             {type === "student"
               ? "With Google you still need to tick your class and type the class access code above."
-              : "A teacher who signs up with Google also waits for the Hakimov's approval."}
+              : "A teacher who signs up with Google also waits for the school's approval."}
           </p>
         </>
       )}

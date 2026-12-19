@@ -6,13 +6,14 @@ import type { LiveStudent } from "../presence-types";
 type StudentRow = { id: number; name: string; className: string | null };
 
 // Who the students are changes rarely, so the list is kept for 30 seconds (the live part, who is online, is in memory).
-let cache: { at: number; rows: StudentRow[] } | null = null;
+const cache: Record<string, { at: number; rows: StudentRow[] } | undefined> = {};
 const CACHE_MS = 30_000;
 
 let visitCache: { at: number; map: Map<number, { startedAt: Date; lastSeenAt: Date }> } | null = null;
 
 export function __resetLiveCache(): void {
-  cache = null;
+  delete cache.student;
+  delete cache.teacher;
   visitCache = null;
 }
 
@@ -28,17 +29,20 @@ async function latestVisits(now: number) {
   return map;
 }
 
-async function students(now: number): Promise<StudentRow[]> {
-  if (cache && now - cache.at < CACHE_MS) return cache.rows;
+async function students(now: number, role: "student" | "teacher"): Promise<StudentRow[]> {
+  const hit = cache[role];
+  if (hit && now - hit.at < CACHE_MS) return hit.rows;
   const rows = await query<StudentRow>(
-    `SELECT u.id, u.name, c.name AS "className" FROM users u LEFT JOIN classes c ON c.id = u.class_id WHERE u.role = 'student' ORDER BY c.name NULLS LAST, lower(u.name)`,
+    `SELECT u.id, u.name, c.name AS "className" FROM users u LEFT JOIN classes c ON c.id = u.class_id WHERE u.role = $1 AND (u.role = 'student' OR u.teacher_status = 'approved') ORDER BY c.name NULLS LAST, lower(u.name)`,
+    [role],
   );
-  cache = { at: now, rows };
+  cache[role] = { at: now, rows };
   return rows;
 }
 
-export async function getLiveRoster(now: number = Date.now()): Promise<LiveStudent[]> {
-  const [rows, snap, visits] = [await students(now), snapshotPresence(now), await latestVisits(now)];
+/** role = "teacher" is for the Hakimov's own board only (the route checks requireAdmin). */
+export async function getLiveRoster(now: number = Date.now(), role: "student" | "teacher" = "student"): Promise<LiveStudent[]> {
+  const [rows, snap, visits] = [await students(now, role), snapshotPresence(now), await latestVisits(now)];
   const live = new Map(snap.map((s) => [s.userId, s]));
 
   // The tests that online students have open (one query for all of them).

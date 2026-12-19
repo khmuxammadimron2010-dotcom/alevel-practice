@@ -3,7 +3,7 @@ import { isSameOrigin } from "@/lib/origin-check";
 import { recordPresence, type PresenceEvent } from "@/lib/presence";
 
 // A student's page reports in here every few seconds ("I am here", "I left the tab", "I came back", "a paste was blocked").
-// Only STUDENTS are tracked: the student id comes from the session, never from the request. Anyone else gets 204 and nothing is stored.
+// Only students and approved teachers are tracked: the student id comes from the session, never from the request. Anyone else gets 204 and nothing is stored.
 // The body is tiny JSON; anything else is refused before it is parsed.
 const EVENTS: readonly PresenceEvent[] = ["beat", "away", "back", "leave", "paste", "copy"];
 const MAX_BODY = 1024;
@@ -21,7 +21,7 @@ export async function POST(request: Request): Promise<Response> {
   const announced = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(announced) && announced > MAX_BODY) return new Response("Too big.", { status: 413 });
 
-  if (user.role !== "student") return new Response(null, { status: 204 }); // teachers and the Hakimov are never tracked
+  if (user.role !== "student" && user.role !== "teacher") return new Response(null, { status: 204 }); // the Hakimov is never tracked (approved teachers are: only the Hakimov sees them)
 
   const text = await request.text();
   if (text.length > MAX_BODY) return new Response("Too big.", { status: 413 });

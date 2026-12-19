@@ -235,8 +235,8 @@ describe("2. routing by subject", () => {
   it("a teacher with no subjects is told to ask the Hakimov (list and dashboard)", async () => {
     await csTest();
     loginAs(tNone);
-    expect(await listText()).toContain("Ask the Hakimov to choose your subjects.");
-    expect(flattenTree(await value(() => TeacherHome()))).toContain("Ask the Hakimov to choose your subjects.");
+    expect(await listText()).toContain("Ask the school office to choose your subjects.");
+    expect(flattenTree(await value(() => TeacherHome()))).toContain("Ask the school office to choose your subjects.");
   });
 
   it("the dashboards show the waiting tests and no AI queue, token or worker text", async () => {

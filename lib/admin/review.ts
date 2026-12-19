@@ -148,7 +148,7 @@ export async function getAttemptForReview(attemptId: number): Promise<{ attempt:
             q.image_url AS "imageUrl", ans.answer_text AS answer, ans.mark, ans.awarded_points AS "awardedPoints",
             ans.feedback, ans.marked_by AS "markedBy", ans.needs_review AS "needsReview", ans.review_reason AS "reviewReason",
             ans.original_mark AS "originalMark", ans.original_feedback AS "originalFeedback",
-            ans.original_marked_by AS "originalMarkedBy", ans.overridden_at AS "overriddenAt", ob.name AS "overriddenByName", ob.id AS "overriddenById", ob.role AS "overriddenByRole", ob.avatar_version AS "overriddenByAvatar", ans.reviewed_at AS "reviewedAt", rb.name AS "reviewedByName",
+            ans.original_marked_by AS "originalMarkedBy", ans.overridden_at AS "overriddenAt", CASE WHEN ob.role = 'admin' THEN 'School' ELSE ob.name END AS "overriddenByName", ob.id AS "overriddenById", ob.role AS "overriddenByRole", ob.avatar_version AS "overriddenByAvatar", ans.reviewed_at AS "reviewedAt", CASE WHEN rb.role = 'admin' THEN 'School' ELSE rb.name END AS "reviewedByName",
             m.points, m.correct_option AS "correctOption", m.accepted_answers AS "acceptedAnswers", m.blanks, m.pairs,
             (m.image IS NOT NULL) AS "hasSchemeImage", (ans.sent_at IS NOT NULL) AS sent
        FROM answers ans

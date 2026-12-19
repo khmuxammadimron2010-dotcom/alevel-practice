@@ -211,9 +211,9 @@ describe("the copy / paste guard and the notice to students", () => {
     expect(guard).toContain("/api/presence");
   });
 
-  it("only students get the presence reporter, and it asks nothing from the browser but the event", () => {
+  it("only students and approved teachers get the presence reporter, and it asks nothing from the browser but the event", () => {
     const layout = read("app/layout.tsx");
-    expect(layout).toMatch(/full\?\.role === "student" && <PresenceBeat \/>/);
+    expect(layout).toMatch(/\(full\?\.role === "student" \|\| full\?\.role === "teacher"\) && <PresenceBeat \/>/);
     const beat = read("components/PresenceBeat.tsx");
     expect(beat).not.toMatch(/userId|localStorage|document\.cookie/);
   });
@@ -241,5 +241,16 @@ describe("the copy / paste guard and the notice to students", () => {
     __resetPresence(); // restarted again, but the student came back much later: a new visit
     await recordPresence(w.alice, { event: "beat", visible: true, path: "/dashboard" }, T0 + 110_000 + 20 * 60_000);
     expect((await w.rows("SELECT id FROM student_visits WHERE user_id = $1", [w.alice])).length).toBe(2);
+  });
+});
+
+describe("teachers online (Hakimov only)", () => {
+  it("only the Hakimov may ask for the teachers board", async () => {
+    loginAs(w.alice);
+    expect((await outcome(() => liveData(new Request("http://x/admin/live/data?who=teachers")))).kind).toBe("redirect");
+    loginAs(w.adminId);
+    const res = await liveData(new Request("http://x/admin/live/data?who=teachers"));
+    expect(res.status).toBe(200);
+    expect(Array.isArray(await res.json())).toBe(true);
   });
 });

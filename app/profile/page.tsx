@@ -7,7 +7,7 @@ import { ProfileForm } from "./ProfileForm";
 
 export const metadata = { title: "My profile" };
 
-const ROLE_TEXT = { student: "Student", teacher: "Teacher", admin: "Main Admin" } as const;
+const ROLE_TEXT = { student: "Student", teacher: "Teacher", admin: "School" } as const;
 
 // "My profile": any logged-in person who is allowed in (requireUser: a teacher waiting for approval or a user who must
 // change their password is sent elsewhere). Shows who you are and your picture; when the Main Admin has switched personal

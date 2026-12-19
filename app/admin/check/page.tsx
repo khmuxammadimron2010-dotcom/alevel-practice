@@ -76,7 +76,7 @@ export default async function CheckListPage({ searchParams }: { searchParams: Pr
       {noSubjects ? (
         <div className="card section">
           <h2>No subjects yet</h2>
-          <p className="muted">Ask the Hakimov to choose your subjects.</p>
+          <p className="muted">Ask the school office to choose your subjects.</p>
         </div>
       ) : (
         <div className="card section">

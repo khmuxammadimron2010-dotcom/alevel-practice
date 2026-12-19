@@ -312,7 +312,7 @@ export function questionWhere(filters: Omit<QuestionFilters, "page">, params: un
 /** Who owns this question (null when there is no such question). Used by the edit page and the edit action. */
 export async function getQuestionOwner(id: number): Promise<{ ownerId: number | null; ownerName: string | null; retiredAt: Date | string | null } | null> {
   const rows = await query<{ ownerId: number | null; ownerName: string | null; retiredAt: Date | string | null }>(
-    `SELECT q.owner_id AS "ownerId", o.name AS "ownerName", q.retired_at AS "retiredAt" FROM questions q LEFT JOIN users o ON o.id = q.owner_id WHERE q.id = $1`,
+    `SELECT q.owner_id AS "ownerId", CASE WHEN o.role = 'admin' THEN 'School' ELSE o.name END AS "ownerName", q.retired_at AS "retiredAt" FROM questions q LEFT JOIN users o ON o.id = q.owner_id WHERE q.id = $1`,
     [id],
   );
   return rows[0] ?? null;
@@ -325,7 +325,7 @@ export async function listQuestions(filters: QuestionFilters): Promise<{ rows: Q
   // One query gives the page AND the total (count(*) OVER () is the total before LIMIT), as in the students list.
   const found = await query<QuestionListRow & { total: number }>(
     `SELECT q.id, s.name AS subject, t.name AS topic, q.level, q.type, q.max_marks AS "maxMarks", q.text,
-            q.owner_id AS "ownerId", o.name AS "ownerName", q.retired_at AS "retiredAt", (count(*) OVER ())::int AS total
+            q.owner_id AS "ownerId", CASE WHEN o.role = 'admin' THEN 'School' ELSE o.name END AS "ownerName", q.retired_at AS "retiredAt", (count(*) OVER ())::int AS total
        FROM questions q
        JOIN topics t ON t.id = q.topic_id
        JOIN subjects s ON s.id = t.subject_id

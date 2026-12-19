@@ -25,7 +25,7 @@ export default async function EditQuestionPage({ params }: { params: Promise<{ i
     <div>
       <p><Link href="/admin/questions">← Questions</Link></p>
       <h1>Edit question #{id}</h1>
-      <p className="muted">Hakimov: {owner.ownerName ?? "no owner"}</p>
+      <p className="muted">Owner: {owner.ownerName ?? "no owner"}</p>
 
       {/* Picture questions (imported topical packs): show both pictures so the teacher can check them. */}
       {question.image_url && (

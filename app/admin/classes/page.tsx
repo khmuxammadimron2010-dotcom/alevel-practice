@@ -31,7 +31,7 @@ export default async function ClassesPage() {
         <h2>{isAdmin ? "Your classes" : "All classes"}</h2>
         {classes.length === 0 ? (
           <p className="muted">
-            {isAdmin ? "No classes yet. Add your first one above, then students can register." : "No classes yet. The Hakimov creates them."}
+            {isAdmin ? "No classes yet. Add your first one above, then students can register." : "No classes yet. The school office creates them."}
           </p>
         ) : (
           <table className="table">

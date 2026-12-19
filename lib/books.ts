@@ -230,7 +230,7 @@ export async function listBooksAdmin(
   }
   const rows = await query(
     `SELECT b.id, b.title, b.subject_id, s.name AS subject_name, b.level, b.description, b.source, b.drive_file_id, b.file_size,
-            ${COVER} AS has_cover, b.allow_download, b.hidden, b.visibility, b.sort_order, b.created_by, u.name AS created_by_name, b.created_at,
+            ${COVER} AS has_cover, b.allow_download, b.hidden, b.visibility, b.sort_order, b.created_by, CASE WHEN u.role = 'admin' THEN 'School' ELSE u.name END AS created_by_name, b.created_at,
             COALESCE((SELECT array_agg(bc.class_id ORDER BY bc.class_id) FROM book_classes bc WHERE bc.book_id = b.id), '{}') AS class_ids
        FROM books b
        LEFT JOIN subjects s ON s.id = b.subject_id

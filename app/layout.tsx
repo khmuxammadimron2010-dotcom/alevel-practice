@@ -121,7 +121,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
         {/* Students report that they are on the site (see components/PresenceBeat.tsx); nobody else is tracked. */}
-        {full?.role === "student" && <PresenceBeat />}
+        {(full?.role === "student" || full?.role === "teacher") && <PresenceBeat />}
         <main id="main" className="container">{children}</main>
         <footer className="container site-footer">
           <strong>{site.schoolName}</strong>

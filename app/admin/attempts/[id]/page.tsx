@@ -69,7 +69,7 @@ export default async function AttemptReviewPage({ params }: { params: Promise<{ 
             {mayCheck ? (
               <>This test is waiting to be checked. <Link href={`/admin/check/${attempt.id}`}>Check this test →</Link></>
             ) : (
-              <>This test is waiting to be checked by a {attempt.subject} teacher or the Hakimov. The student cannot see any marks yet.</>
+              <>This test is waiting to be checked by a {attempt.subject} teacher. The student cannot see any marks yet.</>
             )}
           </p>
         )}
