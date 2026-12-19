@@ -230,4 +230,16 @@ describe("the copy / paste guard and the notice to students", () => {
       expect(css, c).toContain(c);
     }
   });
+
+  it("a server restart does not start a new visit: a visit alive a moment ago carries on (a deploy must not reset 'came in')", async () => {
+    await recordPresence(w.alice, { event: "beat", visible: true, path: "/dashboard" }, T0);
+    await recordPresence(w.alice, { event: "beat", visible: true, path: "/dashboard" }, T0 + 70_000); // flushes: last_seen_at is saved
+    const first = await w.rows("SELECT id FROM student_visits WHERE user_id = $1", [w.alice]);
+    __resetPresence(); // the server restarted: memory is empty
+    await recordPresence(w.alice, { event: "beat", visible: true, path: "/dashboard" }, T0 + 110_000);
+    expect(await w.rows("SELECT id FROM student_visits WHERE user_id = $1", [w.alice])).toEqual(first); // still ONE visit
+    __resetPresence(); // restarted again, but the student came back much later: a new visit
+    await recordPresence(w.alice, { event: "beat", visible: true, path: "/dashboard" }, T0 + 110_000 + 20 * 60_000);
+    expect((await w.rows("SELECT id FROM student_visits WHERE user_id = $1", [w.alice])).length).toBe(2);
+  });
 });

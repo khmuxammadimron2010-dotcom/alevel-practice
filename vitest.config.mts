@@ -12,6 +12,7 @@ export default defineConfig({
       DATABASE_URL: "postgresql://tests-must-not-use-a-real-database:x@invalid.invalid:5432/none",
       // The code / AI marking tests run in "auto" mode; the teacher-checking tests set MARKING_MODE=teacher themselves.
       MARKING_MODE: "auto",
+      AI_MARKS_NEED_TEACHER: "0", // older marking tests expect unflagged AI marks; the confirm test turns it on
     },
   },
 });

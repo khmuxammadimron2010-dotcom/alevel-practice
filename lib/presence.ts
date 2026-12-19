@@ -18,6 +18,7 @@ export type PresenceInput = { event: PresenceEvent; visible: boolean; path: stri
 const NEW_VISIT_AFTER_MS = 90_000; // quiet this long = the next report starts a new visit
 const FLUSH_MS = 60_000; // visit rows are updated at most this often
 const MIN_GAP_MS = 1_500; // reports closer together than this (a second tab, a loop) are ignored
+const RESUME_WITHIN_MS = 5 * 60_000; // after a server restart, a visit that was alive this recently carries on (a deploy must not reset "came in")
 const MAX_ELAPSED_MS = 30_000; // one report never adds more than this to the counters
 
 type Entry = {
@@ -75,6 +76,7 @@ async function flush(userId: number, e: Entry, now: number): Promise<void> {
 export async function recordPresence(userId: number, input: PresenceInput, now: number = Date.now()): Promise<void> {
   const map = store();
   let e = map.get(userId);
+  const hadEntry = !!e;
 
   // A first report, or one after a long silence: a NEW visit begins (and the old one keeps its last-seen time).
   if (!e || now - e.lastSeen > NEW_VISIT_AFTER_MS) {
@@ -82,6 +84,20 @@ export async function recordPresence(userId: number, input: PresenceInput, now: 
     e = { state: "online", lastSeen: now, lastTick: now, awaySince: null, visitId: null, lastFlush: now, active: 0, away: 0, attemptId: null, pendingAttemptAway: 0 };
     map.set(userId, e);
     await safe("visit start", async () => {
+      // No memory of this student at all = the server (re)started. If their last visit was alive a moment ago, it is the SAME visit.
+      if (!hadEntry) {
+        const last = await query<{ id: string; active_seconds: number; away_seconds: number }>(
+          `SELECT id, active_seconds, away_seconds FROM student_visits
+            WHERE user_id = $1 AND last_seen_at > to_timestamp(($2::double precision - $3::double precision) / 1000) ORDER BY started_at DESC LIMIT 1`,
+          [userId, now, RESUME_WITHIN_MS],
+        );
+        if (last[0]) {
+          e!.visitId = Number(last[0].id);
+          e!.active = last[0].active_seconds;
+          e!.away = last[0].away_seconds;
+          return;
+        }
+      }
       const rows = await query<{ id: string }>("INSERT INTO student_visits (user_id) VALUES ($1) RETURNING id", [userId]);
       e!.visitId = rows[0] ? Number(rows[0].id) : null;
     });

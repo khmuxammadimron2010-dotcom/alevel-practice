@@ -42,7 +42,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
     <div>
       <p><Link href="/admin">← Admin</Link></p>
       <h1>Answers needing review</h1>
-      <p className="muted">The AI was not sure about these. Open one to see the marking scheme, then change the mark or keep the AI&apos;s mark.</p>
+      <p className="muted">The AI marked these and a teacher has not confirmed them yet (the student already sees the mark, marked as provisional). Open one to see the marking scheme, then change the mark or keep the AI&apos;s mark. Answers the AI was unsure about say why.</p>
 
       <div className="card section">
         {/* A plain GET form: no JavaScript needed. */}
@@ -70,7 +70,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           <BulkKeepForm max={MAX_BULK_KEEP} />
           <table className="table">
             <thead>
-              <tr><th><span className="sr-only">Tick</span></th><th>Student</th><th>Class</th><th>Question</th><th>AI mark</th><th>Why it needs review</th><th>Marked</th><th></th></tr>
+              <tr><th><span className="sr-only">Tick</span></th><th>Student</th><th>Class</th><th>Question</th><th>AI mark</th><th>Note</th><th>Marked</th><th></th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (

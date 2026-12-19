@@ -61,6 +61,16 @@ const toJob = (a: AnswerToMark): MarkingJob => ({
 });
 
 /**
+ * Every AI mark waits for a teacher to confirm it (AI_MARKS_NEED_TEACHER, on unless set to 0): the answer is flagged "provisional"
+ * for the student and appears on the teacher's Review page, where "Keep the AI mark" confirms it or the teacher changes it.
+ * An answer the AI already flagged keeps its own reason.
+ */
+export function needsTeacherConfirm(v: ValidatedMark): ValidatedMark {
+  if (process.env.AI_MARKS_NEED_TEACHER === "0" || v.needsReview) return v;
+  return { ...v, needsReview: true, reviewReason: "Marked by the AI: a teacher should confirm it." };
+}
+
+/**
  * Join the two passes for an answer the first (cheap) model flagged.
  *  - the stronger model's mark is valid and NOT flagged -> it wins, as it is.
  *  - it is flagged too (or gave no usable reply)        -> still flagged for the teacher, and the reason names both passes.
@@ -198,7 +208,7 @@ export function createWorker(opts: WorkerOptions) {
       escalated = true;
       final = combinePasses(first.value, second.value, second.failed);
     }
-    await saveMark(job.answerId, final);
+    await saveMark(job.answerId, needsTeacherConfirm(final));
     if (escalated) escalatedCount++;
     return "saved";
   }

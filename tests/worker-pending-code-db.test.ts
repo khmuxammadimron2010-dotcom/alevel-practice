@@ -43,4 +43,14 @@ describe("worker: leftovers from teacher-checking mode", () => {
     expect(rows).toEqual([{ marked_by: "code", mark: 1 }, { marked_by: "ai", mark: 2 }]);
     expect((await one("SELECT status, total_mark FROM attempts WHERE id = $1", [attempt]))).toMatchObject({ status: "done", total_mark: 3 });
   });
+
+  it("every AI mark waits for a teacher to confirm it (flagged), unless switched off", async () => {
+    const { needsTeacherConfirm } = await import("@/lib/marking/worker");
+    const ok = { mark: 2, awardedPoints: ["p"], feedback: "f", needsReview: false, reviewReason: null };
+    process.env.AI_MARKS_NEED_TEACHER = "1";
+    expect(needsTeacherConfirm(ok)).toMatchObject({ needsReview: true, reviewReason: expect.stringContaining("teacher should confirm") });
+    expect(needsTeacherConfirm({ ...ok, needsReview: true, reviewReason: "unsure" }).reviewReason).toBe("unsure");
+    process.env.AI_MARKS_NEED_TEACHER = "0";
+    expect(needsTeacherConfirm(ok).needsReview).toBe(false);
+  });
 });
