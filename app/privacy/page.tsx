@@ -76,7 +76,8 @@ export default async function PrivacyPage() {
             After you finish a test, your written answers (with the question and the school&apos;s answer guide, without your name) are sent to an
             AI service so that they can be marked: Anthropic&apos;s Claude, or a model such as Google Gemini through OpenRouter. The
             site asks for providers that do not store or train on this data, but their own privacy rules also apply.
-            Multiple choice is marked by the site itself. Teachers can check and change any mark.
+            Multiple choice is marked by the site itself. You see the AI&apos;s marks straight away, marked as provisional, until a
+            teacher has read your answer and confirmed or changed the mark. Teachers can change any mark.
           </p>
         </>
       )}
