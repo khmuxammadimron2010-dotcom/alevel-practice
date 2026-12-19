@@ -1536,3 +1536,7 @@ textarea.qt-part-answer { min-height: calc(4 * 2rem + 1rem); } /* at least four 
 .live-card-away .live-dot { background: transparent; border: 2px solid var(--accent); }
 .live-card-offline { opacity: 0.8; }
 .live-meta { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+
+/* The AI helper's suggestion under a question on the teacher's check page */
+.ai-suggest { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.ai-suggest ul { margin: 0.25rem 0 0.5rem 1.25rem; padding: 0; }

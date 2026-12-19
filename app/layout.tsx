@@ -82,6 +82,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {full?.role === "teacher" && <Link href="/admin">Dashboard</Link>}
               {full?.role === "teacher" && checking && <Link href="/admin/check">Tests to check</Link>}
               {full && <Link href="/books">Books</Link>}
+              {/* The school's own AI helper (another site): opens in a new tab */}
+              {full && <a href="https://dombit.manus.space/" target="_blank" rel="noopener noreferrer">School AI</a>}
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/students">Students</Link>}
               {(full?.role === "admin" || full?.role === "teacher") && <Link href="/admin/live">Live</Link>}
               {full?.role === "admin" && <Link href="/admin/subjects">Subjects</Link>}

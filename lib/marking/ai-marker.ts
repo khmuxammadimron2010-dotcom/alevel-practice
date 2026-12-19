@@ -79,7 +79,7 @@ export function stripInvisible(text: string): string {
  * spaces, or full-width Unicode look-alikes) and "break out" of the data block.
  * Order matters: strip the invisible characters FIRST, so a tag disguised with them is seen as a tag.
  */
-function fence(answer: string): string {
+export function fence(answer: string): string {
   const cleaned = stripInvisible(answer);
   return cleaned.replace(
     /[<\uFF1C]\s*[\/\uFF0F]\s*[sｓ][tｔ][uｕ][dｄ][eｅ][nｎ][tｔ][_\uFF3F][aａ][nｎ][sｓ][wｗ][eｅ][rｒ]/gi,

@@ -6,6 +6,8 @@ import { blankEntryIsRight, getAttemptForReview, MAX_FEEDBACK_CHARS, type Review
 import { isAnswered, letterOf } from "@/lib/question-answer";
 import { formatDateTime } from "@/lib/format";
 import { Scheme, StructuredAnswer, teacherQuestionText, WrittenAnswer } from "../../AnswerView";
+import { AiSuggest } from "./AiSuggest";
+import { openRouterConfigured } from "@/lib/admin/ai-suggest";
 import { CheckForm } from "./CheckForm";
 
 export const metadata = { title: "Check a test" };
@@ -107,6 +109,7 @@ export default async function CheckTestPage({ params }: { params: Promise<{ atte
               <Answer a={a} />
 
               <Scheme a={a} open />
+              {openRouterConfigured() && isAnswered(a.type, a.answer) && <AiSuggest attemptId={attempt.id} answerId={a.answerId} />}
 
               <div className="review-controls">
                 {suggestion !== null && <p className="muted">The answer key suggests {suggestion} / {a.maxMarks}.</p>}

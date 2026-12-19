@@ -596,6 +596,7 @@ const ADMIN_ENTRIES: Record<string, () => Promise<PageModule>> = {
 };
 const ADMIN_ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   "app/actions/books.ts": () => import("@/app/actions/books"),
+  "app/actions/ai-suggest.ts": () => import("@/app/actions/ai-suggest"),
   "app/actions/checking.ts": () => import("@/app/actions/checking"),
   "app/actions/classes.ts": () => import("@/app/actions/classes"),
   "app/actions/personalize.ts": () => import("@/app/actions/personalize"),
