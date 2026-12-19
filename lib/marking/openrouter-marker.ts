@@ -4,7 +4,7 @@
 import { SYSTEM_PROMPT, fence, type MarkerOutput, type MarkingJob } from "./ai-marker";
 import { InvalidAiOutputError } from "./ai-errors";
 
-export const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash";
+export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.8-flash";
 
 export function openRouterConfigured(): boolean {
   return !!process.env.OPENROUTER_API_KEY?.trim();
