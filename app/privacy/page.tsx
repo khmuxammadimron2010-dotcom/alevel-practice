@@ -63,7 +63,7 @@ export default async function PrivacyPage() {
             Written answers in tests that were marked automatically earlier were sent to Anthropic&apos;s Claude AI service.
           </p>
           <p>
-            A teacher can press a button to ask an AI helper for a suggested mark. Then the question, the marking scheme and
+            A teacher can press a button to ask an AI helper for a suggested mark. Then the question, the school&apos;s answer guide and
             your written answer (without your name) are sent through OpenRouter to an AI model such as Google Gemini. The
             suggestion is only shown to the teacher, who decides the mark. The site asks for providers that do not store or
             train on this data, but their own privacy rules also apply.
@@ -73,8 +73,10 @@ export default async function PrivacyPage() {
         <>
           <h2>Marking with AI</h2>
           <p>
-            After you finish a test, your written answers are sent to Anthropic&apos;s Claude AI service so that they can be marked.
-            Teachers can check and change those marks.
+            After you finish a test, your written answers (with the question and the school&apos;s answer guide, without your name) are sent to an
+            AI service so that they can be marked: Anthropic&apos;s Claude, or a model such as Google Gemini through OpenRouter. The
+            site asks for providers that do not store or train on this data, but their own privacy rules also apply.
+            Multiple choice is marked by the site itself. Teachers can check and change any mark.
           </p>
         </>
       )}

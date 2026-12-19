@@ -18,6 +18,8 @@ import os from "node:os";
 import { env } from "../env";
 import { getMarkingState, setMarkingState } from "../marking-status";
 import { backoffMs, classifyError } from "./ai-errors";
+import { markPendingByCode } from "./finish";
+import { createOpenRouterMarker, DEFAULT_OPENROUTER_MODEL } from "./openrouter-marker";
 import { createAnthropicClient, createAnthropicMarker, type Marker, type MarkingJob } from "./ai-marker";
 import { unmarkedByAi, validateAiMark, type ValidatedMark } from "./ai-result";
 import {
@@ -210,6 +212,7 @@ export function createWorker(opts: WorkerOptions) {
       return "idle";
     }
     setMarkingState({ mode: "working", reason: null, pausedUntil: 0 });
+    await markPendingByCode(attemptId); // multiple choice etc. of tests finished before automatic marking was on
 
     let marked = 0;
     escalatedCount = 0;
@@ -290,22 +293,33 @@ export function startMarkingWorker(): void {
     return;
   }
   const apiKey = env.anthropicApiKey;
-  if (!apiKey) {
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (!apiKey && !openRouterKey) {
     setMarkingState({ mode: "off", reason: "ANTHROPIC_API_KEY is not set" });
-    console.warn("[marking] worker NOT started: ANTHROPIC_API_KEY is not set. Finished tests wait in the queue until it is.");
+    console.warn("[marking] worker NOT started: ANTHROPIC_API_KEY is not set (and there is no OPENROUTER_API_KEY either). Finished tests wait in the queue until one is.");
     return;
   }
 
   holder.__markingWorkerStarted = true;
   const cap = env.aiDailyTokenCap;
-  const client = createAnthropicClient(apiKey);
-  const escalationModel = env.markingEscalationModel; // null unless set AND different from MARKING_MODEL
-  const worker = createWorker({
-    marker: createAnthropicMarker(client, env.markingModel),
-    escalationMarker: escalationModel ? createAnthropicMarker(client, escalationModel) : null,
-    dailyTokenCap: cap,
-  });
+  let marker: Marker;
+  let escalationMarker: Marker | null = null;
+  let label: string;
+  if (apiKey) {
+    // Claude directly (when its key is set, it wins).
+    const client = createAnthropicClient(apiKey);
+    const escalationModel = env.markingEscalationModel; // null unless set AND different from MARKING_MODEL
+    marker = createAnthropicMarker(client, env.markingModel);
+    escalationMarker = escalationModel ? createAnthropicMarker(client, escalationModel) : null;
+    label = `model ${env.markingModel}${escalationModel ? `, flagged answers re-marked by ${escalationModel}` : ""}`;
+  } else {
+    // Any model on OpenRouter (for example Gemini).
+    const model = process.env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL;
+    marker = createOpenRouterMarker({ apiKey: openRouterKey as string, model });
+    label = `OpenRouter model ${model}`;
+  }
+  const worker = createWorker({ marker, escalationMarker, dailyTokenCap: cap });
   setMarkingState({ mode: "idle", reason: null });
-  console.log(`[marking] worker started (model ${env.markingModel}${escalationModel ? `, flagged answers re-marked by ${escalationModel}` : ""}${cap ? `, daily cap ${cap} tokens` : ", no daily cap"})`);
+  console.log(`[marking] worker started (${label}${cap ? `, daily cap ${cap} tokens` : ", no daily cap"})`);
   worker.start();
 }

@@ -6,7 +6,7 @@
 // This is the ONLY place in phase 3 that reads the marking scheme. It runs on the server,
 // and what it returns to the caller is just a status word: never scheme text or correct answers.
 import type { PoolClient } from "pg";
-import { withTransaction } from "../db";
+import { query, withTransaction } from "../db";
 import { markByCode } from "./mark-by-code";
 import { teachersMarkEverything } from "./mode";
 import { completeAttempt } from "./totals";
@@ -156,4 +156,38 @@ export async function finishAttempt(attemptId: number, userId: number): Promise<
     await completeAttempt(client, attemptId);
     return { result: "finished", status: "done" };
   });
+}
+
+/**
+ * Mark by code every answer of an attempt that is still unmarked and is NOT a written (long) answer. Used by the AI worker for tests that
+ * were finished while teachers checked everything (their multiple-choice / short / gap / match answers got no mark then), so the
+ * worker never sends those to the AI as if they were written answers. Safe to repeat: only unmarked answers are touched.
+ */
+export async function markPendingByCode(attemptId: number): Promise<number> {
+  const rows = await query<{
+    id: number; answer_text: string; type: "long" | "short" | "mcq" | "fill_blank" | "match" | "pic_mcq"; max_marks: number;
+    correct_option: number | null; accepted_answers: string[] | null; blanks: { accepted: string[]; marks: number }[] | null; pairs: { option: number; marks: number }[] | null;
+  }>(
+    `SELECT ans.id, ans.answer_text, q.type, q.max_marks, m.correct_option, m.accepted_answers, m.blanks, m.pairs
+       FROM answers ans JOIN questions q ON q.id = ans.question_id LEFT JOIN mark_schemes m ON m.question_id = q.id
+      WHERE ans.attempt_id = $1 AND ans.mark IS NULL AND q.type <> 'long'`,
+    [attemptId],
+  );
+  const ids: number[] = [];
+  const marks: number[] = [];
+  for (const a of rows) {
+    const mark = markByCode({ type: a.type, maxMarks: a.max_marks, answerText: a.answer_text, correctOption: a.correct_option, acceptedAnswers: a.accepted_answers, blanks: a.blanks, pairs: a.pairs });
+    if (mark !== null) {
+      ids.push(a.id);
+      marks.push(mark);
+    }
+  }
+  if (ids.length > 0) {
+    await query(
+      `UPDATE answers SET mark = v.mark, marked_by = 'code', marked_at = now()
+         FROM unnest($1::int[], $2::int[]) AS v(id, mark) WHERE answers.id = v.id AND answers.mark IS NULL`,
+      [ids, marks],
+    );
+  }
+  return ids.length;
 }
