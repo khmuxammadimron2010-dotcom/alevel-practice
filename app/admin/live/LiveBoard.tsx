@@ -78,6 +78,7 @@ export function LiveBoard({ who = "students" }: { who?: "students" | "teachers" 
   return (
     <div>
       <div className="live-bar">
+        {who === "students" && (
         <label>
           Class{" "}
           <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)} aria-label="Class">
@@ -87,6 +88,7 @@ export function LiveBoard({ who = "students" }: { who?: "students" | "teachers" 
             ))}
           </select>
         </label>
+        )}
         <span className="live-counts" role="status">
           <span className="badge badge-done">{count("online")} online</span>
           <span className="badge badge-marking">{count("away")} away</span>
