@@ -53,12 +53,6 @@ export default async function TeachersPage() {
     <div>
       <p><Link href="/admin">← Admin</Link></p>
       <h1>Teachers</h1>
-      <p className="muted">
-        Teachers register themselves, but can use nothing until you approve them. An approved teacher sees every class, every
-        student and their results, and can add and edit their own questions. Approving or deactivating counts on the
-        teacher&apos;s next page load. Tick the subjects each teacher checks: finished tests of a subject go to its teachers,
-        and tests of a subject with no teacher come to you.
-      </p>
 
       <div className="card section">
         <h2>Waiting for approval ({pending.length})</h2>
