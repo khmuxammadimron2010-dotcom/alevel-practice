@@ -481,7 +481,7 @@ main > * { animation: page-in 0.25s var(--ease) backwards; }
 }
 
 /* ---------- register: "I am a student / I am a teacher" toggle, Google button, teacher approval ---------- */
-.account-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; margin: 0; padding: 0.25rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-soft); }
+.account-toggle { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.25rem; margin: 0; padding: 0.25rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-soft); }
 .form .account-option { position: relative; flex-direction: row; align-items: center; justify-content: center; gap: 0.4rem; margin: 0; padding: 0.65rem 0.5rem; border-radius: 999px; font-weight: 700; text-align: center; color: var(--ink); cursor: pointer; transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
 .account-option:hover { background: var(--surface-tint); color: var(--heading); }
 .account-option.is-selected, .account-option.is-selected:hover { background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-sm); }
@@ -696,11 +696,19 @@ form.pub-form p.error::before { content: "!"; flex: none; display: inline-flex; 
 
 /* "I am a student / I am a teacher": a pill control with a sliding violet thumb (CSS only) */
 .pub-form .account-toggle { position: relative; padding: 0.3rem; background: var(--surface-tint); border: 1.5px solid var(--border-strong); }
-.pub-form .account-toggle::before { content: ""; position: absolute; top: 0.3rem; bottom: 0.3rem; left: 0.3rem; width: calc(50% - 0.3rem); border-radius: 999px; background: var(--primary); box-shadow: var(--shadow-sm); transition: transform 0.25s var(--ease); }
-.pub-form .account-toggle:has(input[value="teacher"]:checked)::before { transform: translateX(100%); }
+.pub-form .account-toggle::before { content: ""; position: absolute; top: 0.3rem; bottom: 0.3rem; left: 0.3rem; width: calc((100% - 0.6rem - 0.5rem) / 3); border-radius: 999px; background: var(--primary); box-shadow: var(--shadow-sm); transition: transform 0.25s var(--ease); }
+.pub-form .account-toggle:has(input[value="teacher"]:checked)::before { transform: translateX(calc(100% + 0.25rem)); }
+.pub-form .account-toggle:has(input[value="outside"]:checked)::before { transform: translateX(calc(200% + 0.5rem)); }
+.pub-form .account-toggle .account-option { font-size: 0.9rem; line-height: 1.2; }
 .pub-form .account-toggle .account-option { z-index: 1; background: transparent; box-shadow: none; color: var(--ink); transition: color 0.2s; }
 .pub-form .account-toggle .account-option:hover { background: transparent; color: var(--heading); }
 .pub-form .account-toggle .account-option.is-selected, .pub-form .account-toggle .account-option.is-selected:hover { background: transparent; color: var(--on-primary); box-shadow: none; }
+/* Phones: three stacked buttons (no sliding highlight); the chosen one is filled. */
+@media (max-width: 520px) {
+  .pub-form .account-toggle { grid-template-columns: 1fr; border-radius: 1.4rem; }
+  .pub-form .account-toggle::before { display: none; }
+  .pub-form .account-toggle .account-option.is-selected, .pub-form .account-toggle .account-option.is-selected:hover { background: var(--primary); }
+}
 
 /* "which class are you in?": tidy chips (the real radio buttons stay, so the keyboard works as before) */
 .pub-form .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.5rem; padding: 0.7rem 0.8rem 0.85rem; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface-soft); }
