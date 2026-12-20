@@ -1475,6 +1475,11 @@ textarea.qt-part-answer { min-height: calc(4 * 2rem + 1rem); } /* at least four 
   .book-desc { -webkit-line-clamp: 2; }
 }
 .book-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.bk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* staff list: cards in columns too (wider cards: they hold more text) */
+@media (min-width: 560px) { .bk-grid { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); } }
+.bk-card-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.3rem; }
+.bk-card-actions .bk-row-actions { display: contents; } /* the buttons flow side by side with Edit instead of one tall stack */
+.bk-card-actions .inline-form { margin: 0; }
 .book-card img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 7; object-fit: cover; background: var(--surface-tint); }
 .book-cover-ph { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 5 / 7; background: var(--surface-tint); color: var(--brand); }
 .book-meta { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.8rem 1rem 1rem; flex: 1 1 auto; align-items: flex-start; }
