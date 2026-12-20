@@ -20,6 +20,8 @@ export type CurrentUser = {
   role: Role;
   // Only teachers have a status (null for students and the Hakimov). Only "approved" may use the site.
   teacherStatus: TeacherStatus | null;
+  // Only people from outside the school have one (null for everybody else). Only "approved" may use the site.
+  outsideStatus: TeacherStatus | null;
   classId: number | null; // students always have one; teachers and the admin have none
   className: string | null;
   // true after the teacher reset the password: the user must choose a new one before using the site
@@ -77,7 +79,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const claims = verifySessionToken(token, env.sessionSecret);
   if (!claims) return null;
   const rows = await query<CurrentUser & { sessionVersion: number }>(
-    `SELECT u.id, u.email, u.name, u.role, u.teacher_status AS "teacherStatus", u.class_id AS "classId", c.name AS "className",
+    `SELECT u.id, u.email, u.name, u.role, u.teacher_status AS "teacherStatus", u.outside_status AS "outsideStatus", u.class_id AS "classId", c.name AS "className",
             u.must_change_password AS "mustChangePassword", u.avatar_version AS "avatarVersion", u.session_version AS "sessionVersion"
        FROM users u LEFT JOIN classes c ON c.id = u.class_id
       WHERE u.id = $1`,
@@ -95,6 +97,16 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
  */
 export function isBlockedTeacher(user: Pick<CurrentUser, "role" | "teacherStatus">): boolean {
   return user.role === "teacher" && user.teacherStatus !== "approved";
+}
+
+/** A person from outside the school who is not (or no longer) approved: waiting, rejected or deactivated. */
+export function isBlockedOutside(user: Pick<CurrentUser, "outsideStatus">): boolean {
+  return user.outsideStatus !== null && user.outsideStatus !== "approved";
+}
+
+/** A teacher or an outside person who may not use the site yet. They only reach the "Waiting for approval" page and Log out. */
+export function isWaitingForApproval(user: Pick<CurrentUser, "role" | "teacherStatus" | "outsideStatus">): boolean {
+  return isBlockedTeacher(user) || isBlockedOutside(user);
 }
 
 /**
@@ -117,7 +129,7 @@ export async function requireLoggedIn(): Promise<CurrentUser> {
 export async function requireUser(): Promise<CurrentUser> {
   const user = await requireLoggedIn();
   if (user.mustChangePassword) redirect("/change-password");
-  if (isBlockedTeacher(user)) redirect("/waiting-approval");
+  if (isWaitingForApproval(user)) redirect("/waiting-approval");
   return user;
 }
 
@@ -128,7 +140,7 @@ export async function requireUser(): Promise<CurrentUser> {
  */
 export async function getActiveUser(): Promise<CurrentUser | null> {
   const user = await getCurrentUser();
-  return user && !user.mustChangePassword && !isBlockedTeacher(user) ? user : null;
+  return user && !user.mustChangePassword && !isWaitingForApproval(user) ? user : null;
 }
 
 /** Use at the top of every student page (and every student server action). Staff go to /admin. */
@@ -163,8 +175,9 @@ export async function requireStaff(): Promise<StaffUser> {
 }
 
 /** Where a user lands after login. */
-export function homePathFor(user: Pick<CurrentUser, "role" | "mustChangePassword"> & { teacherStatus?: TeacherStatus | null }): string {
+export function homePathFor(user: Pick<CurrentUser, "role" | "mustChangePassword"> & { teacherStatus?: TeacherStatus | null; outsideStatus?: TeacherStatus | null }): string {
   if (user.mustChangePassword) return "/change-password";
+  if (user.outsideStatus != null && user.outsideStatus !== "approved") return "/waiting-approval";
   if (user.role === "admin") return "/admin";
   if (user.role === "teacher") return user.teacherStatus === "approved" ? "/admin" : "/waiting-approval";
   return "/dashboard";

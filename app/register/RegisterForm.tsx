@@ -5,9 +5,10 @@ import { googleRegisterAction } from "@/app/actions/google";
 import type { ClassRow } from "@/lib/classes";
 
 const initial: FormState = {};
-type AccountType = "student" | "teacher";
+type AccountType = "student" | "teacher" | "outside";
 
 // The register form. At the top a two-option toggle chooses "I am a student" / "I am a teacher":
+//  - outside: name, email, password, contact number (no class, no code; the Hakimov approves the account)
 //  - student: name, email, password, tick your class, class access code
 //  - teacher: name, email, password, and an optional note for the Hakimov (no access code; the Hakimov approves the account)
 // The server decides what the account is from the toggle ONLY; it ignores any other field a browser might add.
@@ -17,7 +18,7 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
   const [state, formAction, pending] = useActionState(registerAction, initial);
   const [googleState, googleAction, googlePending] = useActionState(googleRegisterAction, initial);
   const values = state.values ?? googleState.values;
-  const [type, setType] = useState<AccountType>(values?.accountType === "teacher" ? "teacher" : "student");
+  const [type, setType] = useState<AccountType>(values?.accountType === "teacher" || values?.accountType === "outside" ? values.accountType : "student");
   const error = state.error ?? googleState.error ?? notice;
 
   return (
@@ -26,7 +27,7 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
 
       {/* The choice at the top. Two radio buttons shown as a toggle: works with the keyboard, no JavaScript needed to submit. */}
       <fieldset className="account-toggle">
-        <legend className="sr-only">Are you a student or a teacher?</legend>
+        <legend className="sr-only">Are you a student, a teacher, or from outside the school?</legend>
         <label className={type === "student" ? "account-option is-selected" : "account-option"}>
           <input type="radio" name="accountType" value="student" checked={type === "student"} onChange={() => setType("student")} />
           I am a student
@@ -34,6 +35,10 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
         <label className={type === "teacher" ? "account-option is-selected" : "account-option"}>
           <input type="radio" name="accountType" value="teacher" checked={type === "teacher"} onChange={() => setType("teacher")} />
           I am a teacher
+        </label>
+        <label className={type === "outside" ? "account-option is-selected" : "account-option"}>
+          <input type="radio" name="accountType" value="outside" checked={type === "outside"} onChange={() => setType("outside")} />
+          I am outside the school
         </label>
       </fieldset>
 
@@ -71,6 +76,14 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
             <input type="text" name="code" autoComplete="off" required />
           </label>
         </>
+      ) : type === "outside" ? (
+        <>
+          <label>
+            Contact number <span className="muted">(so the school can reach you)</span>
+            <input type="tel" name="contactNumber" defaultValue={values?.contactNumber} autoComplete="tel" inputMode="tel" maxLength={30} required />
+          </label>
+          <p className="muted pub-note">You do not need a class or a class access code. After you register, please wait until the owner (admin) approves your account.</p>
+        </>
       ) : (
         <>
           <label>
@@ -82,7 +95,7 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
       )}
 
       <button type="submit" className="btn pub-submit" disabled={pending || googlePending}>
-        {pending ? "Creating account…" : type === "teacher" ? "Ask for a teacher account" : "Create account"}
+        {pending ? "Creating account…" : type === "teacher" ? "Ask for a teacher account" : type === "outside" ? "Ask for an account" : "Create account"}
       </button>
 
       {googleEnabled && (
@@ -95,7 +108,9 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
           <p className="muted pub-note">
             {type === "student"
               ? "With Google you still need to tick your class and type the class access code above."
-              : "A teacher who signs up with Google also waits for the school's approval."}
+              : type === "outside"
+                ? "With Google you still need to type your contact number above, and wait for the admin's approval."
+                : "A teacher who signs up with Google also waits for the school's approval."}
           </p>
         </>
       )}

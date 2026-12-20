@@ -1,7 +1,7 @@
 // The rules for making a new account, shared by the email form (app/actions/auth.ts) and "Register with Google"
 // (app/actions/google.ts + lib/google/complete.ts), so both ways in are exactly as strict.
 //
-// SECURITY: an account made here is ALWAYS a student or a teacher. The type below is a closed union written by us; there is
+// SECURITY: an account made here is ALWAYS a student, a teacher or an outside person (a student with no class who waits for approval). The type below is a closed union written by us; there is
 // no code path that creates an admin, no code path that creates an APPROVED teacher (a new teacher is always 'pending'),
 // and nothing the browser sends (role, status, teacher_status, is_admin ...) is ever read. Only the Hakimov can approve
 // a teacher, from /admin/teachers.
@@ -10,11 +10,22 @@ import { query } from "./db";
 import { env } from "./env";
 import { LIMITS, WINDOW_SECONDS, consumeRateLimit, recordFailure, secondsBlocked } from "./rate-limit";
 
-export type AccountType = "student" | "teacher";
+export type AccountType = "student" | "teacher" | "outside";
 
-/** The student / teacher toggle. Anything that is not exactly "teacher" is treated as a student (the stricter path). */
+/** The student / teacher / outside toggle. Anything that is not exactly "teacher" or "outside" is treated as a student (the stricter path). */
 export function parseAccountType(value: FormDataEntryValue | null): AccountType {
-  return value === "teacher" ? "teacher" : "student";
+  return value === "teacher" || value === "outside" ? value : "student";
+}
+
+/**
+ * The contact number an outside person types: digits, spaces and + - ( ) only, 7 to 20 digits. Returns the cleaned
+ * number, or null if it does not look like a phone number.
+ */
+export function cleanContactNumber(raw: string): string | null {
+  const number = raw.trim().replace(/\s+/g, " ").slice(0, 30);
+  if (!/^[+]?[\d\s().-]+$/.test(number)) return null;
+  const digits = number.replace(/\D/g, "").length;
+  return digits >= 7 && digits <= 20 ? number : null;
 }
 
 export const TEACHER_NOTE_MAX = 500;
@@ -62,11 +73,12 @@ export async function classExists(classId: number): Promise<boolean> {
  * Returns an error message, or null if allowed.
  */
 export async function checkCreationLimits(type: AccountType, ip: string): Promise<string | null> {
-  if (type === "teacher") {
+  // Teachers and outside people have no access code, so they share the same low daily limits (each kind counted separately).
+  if (type === "teacher" || type === "outside") {
     const day = 24 * 60 * 60;
-    const perIp = await consumeRateLimit(`register:teacher:ip:${ip}`, LIMITS.teacherRegisterPerIp, day);
-    const global = await consumeRateLimit("register:teacher:global", LIMITS.teacherRegisterGlobal, day);
-    if (!perIp || !global) return "Too many teacher requests were sent from this network today. Please try again tomorrow, or ask the school office.";
+    const perIp = await consumeRateLimit(`register:${type}:ip:${ip}`, LIMITS.teacherRegisterPerIp, day);
+    const global = await consumeRateLimit(`register:${type}:global`, LIMITS.teacherRegisterGlobal, day);
+    if (!perIp || !global) return "Too many requests were sent from this network today. Please try again tomorrow, or ask the school office.";
   }
   if (!(await consumeRateLimit(`register:ok:ip:${ip}`, LIMITS.registerSuccessPerIp, WINDOW_SECONDS))) {
     return "Too many accounts created from this network. Please try again later.";
@@ -82,6 +94,7 @@ export type NewAccount = {
   googleSub: string | null;
   classId: number | null; // students only
   teacherNote: string | null; // teachers only
+  contactNumber?: string | null; // outside people only
 };
 
 /**
@@ -91,21 +104,26 @@ export type NewAccount = {
 export async function createAccount(account: NewAccount): Promise<{ id: number; sessionVersion: number } | null> {
   if (account.passwordHash === null && account.googleSub === null) throw new Error("An account needs a password or a Google account.");
   const isTeacher = account.type === "teacher";
-  if (!isTeacher && account.classId === null) throw new Error("A student needs a class.");
+  const isOutside = account.type === "outside";
+  if (account.type === "student" && account.classId === null) throw new Error("A student needs a class.");
+  if (isOutside && !account.contactNumber) throw new Error("An outside person needs a contact number.");
   try {
     const rows = await query<{ id: number; session_version: number }>(
-      `INSERT INTO users (email, name, password_hash, google_sub, role, teacher_status, teacher_note, class_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO users (email, name, password_hash, google_sub, role, teacher_status, teacher_note, class_id, is_outside, contact_number, outside_status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (email) DO NOTHING RETURNING id, session_version`,
       [
         account.email,
         account.name,
         account.passwordHash,
         account.googleSub,
-        isTeacher ? "teacher" : "student", // the only two roles that can ever be created here
+        isTeacher ? "teacher" : "student", // the only two roles that can ever be created here (an outside person is a student with no class)
         isTeacher ? "pending" : null,
         isTeacher ? account.teacherNote : null,
-        isTeacher ? null : account.classId,
+        account.type === "student" ? account.classId : null,
+        isOutside,
+        isOutside ? account.contactNumber : null,
+        isOutside ? "pending" : null, // never approved on sign-up
       ],
     );
     return rows[0] ? { id: rows[0].id, sessionVersion: rows[0].session_version } : null;

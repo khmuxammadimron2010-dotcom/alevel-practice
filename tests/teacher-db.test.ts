@@ -586,6 +586,7 @@ const ADMIN_ENTRIES: Record<string, () => Promise<PageModule>> = {
   "app/admin/questions/import-picture-mcq/page.tsx": () => import("@/app/admin/questions/import-picture-mcq/page"),
   "app/admin/questions/import-picture-mcq/upload/route.ts": () => import("@/app/admin/questions/import-picture-mcq/upload/route"),
   "app/admin/teachers/page.tsx": () => import("@/app/admin/teachers/page"),
+  "app/admin/outside/page.tsx": () => import("@/app/admin/outside/page"),
   "app/admin/questions/[id]/edit/page.tsx": () => import("@/app/admin/questions/[id]/edit/page"),
   "app/admin/questions/template/route.ts": () => import("@/app/admin/questions/template/route"),
   "app/admin/questions/[id]/scheme-image/route.ts": () => import("@/app/admin/questions/[id]/scheme-image/route"),
@@ -608,6 +609,7 @@ const ADMIN_ACTIONS: Record<string, () => Promise<Record<string, unknown>>> = {
   "app/actions/students.ts": () => import("@/app/actions/students"),
   "app/actions/subjects.ts": () => import("@/app/actions/subjects"),
   "app/actions/teachers.ts": () => import("@/app/actions/teachers"),
+  "app/actions/outside.ts": () => import("@/app/actions/outside"),
   "app/actions/topical.ts": () => import("@/app/actions/topical"),
 };
 const props = (id = "1") => ({ params: Promise.resolve({ id, attemptId: id }), searchParams: Promise.resolve({}) });

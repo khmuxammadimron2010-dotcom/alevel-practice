@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { getCurrentUser, isBlockedTeacher } from "@/lib/auth";
+import { getCurrentUser, isWaitingForApproval } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar } from "@/components/Avatar";
@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // A user who must choose a new password sees no site links yet, only "Change password" and "Log out".
   // A teacher who is waiting for approval (or rejected / deactivated) sees only "Log out". (The menu is just a courtesy:
   // every page and action checks this again on the server.)
-  const blocked = user !== null && isBlockedTeacher(user);
+  const blocked = user !== null && isWaitingForApproval(user);
   const full = user && !user.mustChangePassword && !blocked ? user : null;
   const checking = teachersMarkEverything(); // teachers check every test: "Tests to check" replaces the AI review list
 
@@ -79,6 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {full?.role === "admin" && <Link href="/admin">Admin</Link>}
               {full?.role === "admin" && checking && <Link href="/admin/check">Tests to check</Link>}
               {full?.role === "admin" && <Link href="/admin/teachers">Teachers</Link>}
+              {full?.role === "admin" && <Link href="/admin/outside">Outside people</Link>}
               {full?.role === "teacher" && <Link href="/admin">Dashboard</Link>}
               {full?.role === "teacher" && checking && <Link href="/admin/check">Tests to check</Link>}
               {full && <Link href="/books">Books</Link>}

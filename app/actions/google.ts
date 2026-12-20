@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getClientIp } from "@/lib/auth";
 import { GoogleSignInError } from "@/lib/google/oauth";
 import { startGoogleSignIn } from "@/lib/google/complete";
-import { checkStudentAccessCode, classExists, cleanTeacherNote, parseAccountType } from "@/lib/registration";
+import { checkStudentAccessCode, classExists, cleanContactNumber, cleanTeacherNote, parseAccountType } from "@/lib/registration";
 import type { FormState } from "./auth";
 
 /** The button on the log-in page. */
@@ -29,24 +29,29 @@ export async function googleRegisterAction(_prev: FormState, formData: FormData)
   const code = String(formData.get("code") ?? "").slice(0, 200).trim();
   const classId = Number(String(formData.get("classId") ?? "").slice(0, 10));
   const note = String(formData.get("note") ?? "").slice(0, 600);
-  const values = { accountType, classId: Number.isInteger(classId) ? String(classId) : "", note };
+  const contactRaw = String(formData.get("contactNumber") ?? "").slice(0, 40);
+  const values = { accountType, classId: Number.isInteger(classId) ? String(classId) : "", note, contactNumber: contactRaw };
   const ip = await getClientIp();
 
   let teacherNote: string | null = null;
   let chosenClass: number | null = null;
+  let contactNumber: string | null = null;
   if (accountType === "student") {
     if (!Number.isInteger(classId) || classId <= 0) return { error: "Please tick your class.", values };
     const codeProblem = await checkStudentAccessCode(code, ip);
     if (codeProblem) return { error: codeProblem, values };
     if (!(await classExists(classId))) return { error: "Please tick one of the listed classes.", values };
     chosenClass = classId;
+  } else if (accountType === "outside") {
+    contactNumber = cleanContactNumber(contactRaw);
+    if (!contactNumber) return { error: "Please enter your contact number (7 to 20 digits, for example +998 90 123 45 67).", values };
   } else {
     teacherNote = cleanTeacherNote(note);
   }
 
   let target: string;
   try {
-    target = await startGoogleSignIn({ mode: "register", accountType, classId: chosenClass, teacherNote }, ip);
+    target = await startGoogleSignIn({ mode: "register", accountType, classId: chosenClass, teacherNote, contactNumber }, ip);
   } catch (err) {
     redirect(`/register?google=${err instanceof GoogleSignInError ? err.code : "failed"}`);
   }

@@ -5,7 +5,7 @@ import { query } from "@/lib/db";
 import { endSession, getClientIp, homePathFor, startSession, type TeacherStatus } from "@/lib/auth";
 import { checkPasswordStrength, hashPassword, verifyPassword } from "@/lib/password";
 import { BUSY_MESSAGE, LIMITS, clearFailures, readCounters, recordFailure, waitFor, withPasswordCheckSlot } from "@/lib/rate-limit";
-import { checkCreationLimits, checkStudentAccessCode, classExists, cleanTeacherNote, createAccount, parseAccountType, waitMessage } from "@/lib/registration";
+import { checkCreationLimits, checkStudentAccessCode, classExists, cleanContactNumber, cleanTeacherNote, createAccount, parseAccountType, waitMessage } from "@/lib/registration";
 
 // What the forms get back. `values` lets us refill the fields after an error
 // (React clears uncontrolled inputs after a form action).
@@ -40,9 +40,10 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
       password_hash: string | null; // null = an account that signs in with Google only
       role: "student" | "teacher" | "admin";
       teacher_status: TeacherStatus | null;
+      outside_status: TeacherStatus | null;
       session_version: number;
       must_change_password: boolean;
-    }>("SELECT id, password_hash, role, teacher_status, session_version, must_change_password FROM users WHERE email = $1", [email]),
+    }>("SELECT id, password_hash, role, teacher_status, outside_status, session_version, must_change_password FROM users WHERE email = $1", [email]),
   ]);
   const ipEmailWait = waitFor(counters.get(ipEmailKey), LIMITS.loginPerEmail);
   const emailWait = waitFor(counters.get(emailKey), LIMITS.loginPerEmail);
@@ -75,12 +76,13 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   await Promise.all([emailKey, ipEmailKey].filter((key) => counters.has(key)).map((key) => clearFailures(key)));
   await startSession(user.id, user.session_version);
   // After a teacher reset this goes straight to "Choose a new password"; a teacher who is not approved goes to "Waiting for approval".
-  redirect(homePathFor({ role: user.role, mustChangePassword: user.must_change_password, teacherStatus: user.teacher_status }));
+  redirect(homePathFor({ role: user.role, mustChangePassword: user.must_change_password, teacherStatus: user.teacher_status, outsideStatus: user.outside_status }));
 }
 
 /**
  * Register with an email and a password, as a student or as a teacher.
  *  - student: name, email, password, class and the class access code (as before).
+ *  - outside: name, email, password and a contact number. No class, no access code; the account starts PENDING until the Hakimov approves it.
  *  - teacher: name, email, password and an optional note. No access code, so teachers have a low per-IP limit, and the
  *    account starts as PENDING: it can use nothing until the Hakimov approves it.
  * Only the "accountType" field is read to choose between the two; any role / status / admin field the browser adds is ignored.
@@ -93,10 +95,13 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   const code = text(formData, "code", 200).trim();
   const classId = Number(text(formData, "classId", 10));
   const note = text(formData, "note", 600);
-  const values = { accountType, name, email, classId: Number.isInteger(classId) ? String(classId) : "", note };
+  const contactRaw = text(formData, "contactNumber", 40);
+  const values = { accountType, name, email, classId: Number.isInteger(classId) ? String(classId) : "", note, contactNumber: contactRaw };
 
   if (!name) return { error: "Please enter your name.", values };
   if (accountType === "student" && (!Number.isInteger(classId) || classId <= 0)) return { error: "Please tick your class.", values };
+  const contactNumber = accountType === "outside" ? cleanContactNumber(contactRaw) : null;
+  if (accountType === "outside" && !contactNumber) return { error: "Please enter your contact number (7 to 20 digits, for example +998 90 123 45 67).", values };
   if (!EMAIL_PATTERN.test(email)) return { error: "Please enter a valid email address.", values };
   const passwordProblem = checkPasswordStrength(password, { name, email });
   if (passwordProblem) return { error: passwordProblem, values };
@@ -122,12 +127,13 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
     googleSub: null,
     classId: accountType === "student" ? classId : null,
     teacherNote: accountType === "teacher" ? cleanTeacherNote(note) : null,
+    contactNumber,
   });
   if (!created) return { error: "An account with that email already exists. Try logging in instead.", values };
 
   await startSession(created.id, created.sessionVersion);
   // A student goes to their tests; a new teacher is PENDING and goes to "Waiting for approval".
-  redirect(homePathFor({ role: accountType, mustChangePassword: false, teacherStatus: accountType === "teacher" ? "pending" : null }));
+  redirect(homePathFor({ role: accountType === "teacher" ? "teacher" : "student", mustChangePassword: false, teacherStatus: accountType === "teacher" ? "pending" : null, outsideStatus: accountType === "outside" ? "pending" : null }));
 }
 
 export async function logoutAction(): Promise<void> {
