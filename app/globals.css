@@ -1465,9 +1465,14 @@ textarea.qt-part-answer { min-height: calc(4 * 2rem + 1rem); } /* at least four 
 /* BOOKS */
 .books-toolbar { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: flex-end; }
 .books-toolbar label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 700; color: var(--ink); flex: 1 1 14rem; }
-.books-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.books-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; } /* phones: 2 books per row, never one long list */
 @media (min-width: 560px) {
-  .books-grid { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+  .books-grid { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem; } /* tablets and computers: as many columns as fit */
+}
+@media (max-width: 559px) {
+  .book-meta { padding: 0.6rem 0.7rem 0.8rem; }
+  .book-meta h3 { font-size: 0.95rem; }
+  .book-desc { -webkit-line-clamp: 2; }
 }
 .book-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .book-card img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 7; object-fit: cover; background: var(--surface-tint); }
