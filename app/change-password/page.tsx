@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { homePathFor, isBlockedTeacher, requireLoggedIn } from "@/lib/auth";
+import { homePathFor, isWaitingForApproval, requireLoggedIn } from "@/lib/auth";
 import { StatusIcon } from "@/app/PublicArt";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 
@@ -10,7 +10,7 @@ export default async function ChangePasswordPage() {
   // requireLoggedIn (not requireUser): this is the one page that a user who MUST change their password can open.
   const user = await requireLoggedIn();
   // A teacher who is waiting for approval (or rejected / deactivated) can use nothing but the waiting page.
-  if (isBlockedTeacher(user)) redirect("/waiting-approval");
+  if (isWaitingForApproval(user)) redirect("/waiting-approval");
   const forced = user.mustChangePassword;
 
   return (

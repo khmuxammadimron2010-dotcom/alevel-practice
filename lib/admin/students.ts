@@ -31,7 +31,8 @@ export type StudentFilters = { classId?: number; search?: string; page: number }
  * The average is the average of each test's rounded percentage: the same rule as lib/progress.ts.
  */
 export async function listStudents(filters: StudentFilters): Promise<{ rows: StudentRow[]; total: number }> {
-  const where: string[] = ["u.role = 'student'"];
+  // People from outside the school appear here only once approved (the waiting ones are on /admin/outside).
+  const where: string[] = ["u.role = 'student'", "(NOT u.is_outside OR u.outside_status = 'approved')"];
   const params: unknown[] = [];
   if (filters.classId) {
     params.push(filters.classId);

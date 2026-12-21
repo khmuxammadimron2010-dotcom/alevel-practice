@@ -44,7 +44,7 @@ describe("the 'must change password' rule is enforced everywhere", () => {
     expect(page).toMatch(/requireLoggedIn\(\)/);
     expect(page).not.toMatch(/requireUser\(\)|requireStudent\(\)|requireAdmin\(\)/);
     // a teacher who is waiting / rejected / deactivated is sent to the waiting page from here too
-    expect(page).toMatch(/isBlockedTeacher\(user\)\) redirect\("\/waiting-approval"\)/);
+    expect(page).toMatch(/isWaitingForApproval\(user\)\) redirect\("\/waiting-approval"\)/);
     const others = sourceFiles("app").filter((f) => /requireLoggedIn\(\)/.test(read(f)));
     expect(others.sort()).toEqual(["app/change-password/page.tsx", "app/waiting-approval/page.tsx"]);
   });

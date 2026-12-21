@@ -62,51 +62,55 @@ export default async function AdminBooksPage({ searchParams }: { searchParams: P
         {books.length === 0 ? (
           <p className="muted">{q || subjectId ? "No books match these filters." : "No books yet. Add the first one."}</p>
         ) : (
-          <div className="table-scroll">
-            <table className="table">
-              <thead>
-                <tr><th>Cover</th><th>Title</th><th>Subject / level</th><th>Source</th><th>Who can see it</th><th>Download</th><th>Added by</th><th>Actions</th></tr>
-              </thead>
-              <tbody>
-                {books.map((b) => {
-                  const editable = canEditBook(viewer, b);
-                  return (
-                    <tr key={b.id}>
-                      <td>
-                        {b.hasCover ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={`/api/books/${b.id}/cover`} alt="" width={48} height={64} loading="lazy" className="bk-thumb" />
-                        ) : (
-                          <span className="bk-thumb bk-thumb-empty" aria-hidden="true" />
-                        )}
-                      </td>
-                      <td>
-                        {b.title}
-                        {b.hidden && <span className="badge badge-in_progress">Hidden</span>}
-                      </td>
-                      <td>{b.subjectName ?? <span className="muted">No subject</span>}{b.level ? ` · ${b.level === "both" ? "AS and A2" : b.level}` : ""}</td>
-                      <td>
-                        <span className="badge">{b.source === "drive" ? "Drive" : "Uploaded"}</span>
-                        {b.source === "upload" && b.fileSize ? <span className="muted"> {formatFileSize(b.fileSize)}</span> : null}
-                      </td>
-                      <td>{visibilityText(b, classNames)}</td>
-                      <td>{b.allowDownload ? "Yes" : "No"}</td>
-                      <td>{b.createdByName ?? <span className="muted">Unknown</span>}{b.createdBy === staff.id ? " (you)" : ""}</td>
-                      <td>
-                        {editable ? (
-                          <div className="bk-actions-cell">
-                            <Link href={`/admin/books/${b.id}/edit`}>Edit</Link>
-                            <BookRowActions id={b.id} title={b.title} hidden={b.hidden} />
-                          </div>
-                        ) : (
-                          <span className="muted">View only</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          // Cards in columns (same look as the student shelf), not one long table row per book.
+          <div className="books-grid bk-grid">
+            {books.map((b) => {
+              const editable = canEditBook(viewer, b);
+              return (
+                <article key={b.id} className="card book-card">
+                  {b.hasCover ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/api/books/${b.id}/cover`} alt="" width={200} height={280} loading="lazy" />
+                  ) : (
+                    <div className="book-cover-ph" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z" />
+                        <path d="M4 19a2 2 0 0 1 2-2h13" />
+                      </svg>
+                    </div>
+                  )}
+                  <div className="book-meta">
+                    <h3>
+                      {b.title}
+                      {b.hidden && <span className="badge badge-in_progress">Hidden</span>}
+                    </h3>
+                    <p className="muted">
+                      {b.subjectName ?? "No subject"}
+                      {b.level ? ` · ${b.level === "both" ? "AS and A2" : b.level}` : ""}
+                    </p>
+                    <p className="muted">
+                      <span className="badge">{b.source === "drive" ? "Drive" : "Uploaded"}</span>
+                      {b.source === "upload" && b.fileSize ? ` ${formatFileSize(b.fileSize)}` : ""}
+                    </p>
+                    <p className="muted">
+                      {visibilityText(b, classNames)} · Download: {b.allowDownload ? "yes" : "no"}
+                    </p>
+                    <p className="muted">
+                      Added by {b.createdByName ?? "unknown"}
+                      {b.createdBy === staff.id ? " (you)" : ""}
+                    </p>
+                    {editable ? (
+                      <div className="bk-card-actions">
+                        <Link href={`/admin/books/${b.id}/edit`} className="btn btn-small">Edit</Link>
+                        <BookRowActions id={b.id} title={b.title} hidden={b.hidden} />
+                      </div>
+                    ) : (
+                      <span className="muted">View only</span>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>

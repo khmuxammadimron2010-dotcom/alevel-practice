@@ -239,7 +239,13 @@ describe("the written launch material", () => {
 
   it("migrations are numbered one after another with no gaps or repeats (so the live database applies them in order)", () => {
     const files = fs.readdirSync(path.join(ROOT, "migrations")).filter((f) => f.endsWith(".sql")).sort();
-    files.forEach((f, i) => expect(f.startsWith(String(i + 1).padStart(3, "0") + "_"), f).toBe(true));
+    // Two files were both numbered 024 by accident and both already ran on the live database; they have different names, so the
+    // runner applies both. That one repeat is allowed; nothing else is.
+    const numbers = files.map((f) => f.slice(0, 3));
+    const repeats = numbers.filter((n, i) => numbers.indexOf(n) !== i);
+    expect(repeats).toEqual(["024"]);
+    const distinct = [...new Set(numbers)];
+    distinct.forEach((n, i) => expect(n, n).toBe(String(i + 1).padStart(3, "0")));
     expect(files.length).toBeGreaterThanOrEqual(11);
   });
 });

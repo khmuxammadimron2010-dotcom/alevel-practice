@@ -20,7 +20,7 @@ import { GoogleSignInError, buildAuthUrl, exchangeCodeForIdToken, randomToken, v
 export const STATE_COOKIE = "g_oauth";
 const STATE_TTL_SECONDS = 10 * 60;
 
-export type StartInput = { mode: "login" } | { mode: "register"; accountType: AccountType; classId: number | null; teacherNote: string | null };
+export type StartInput = { mode: "login" } | { mode: "register"; accountType: AccountType; classId: number | null; teacherNote: string | null; contactNumber: string | null };
 
 /** Save the state on the server, put the matching short-lived cookie on the response, and return Google's address to go to. */
 export async function startGoogleSignIn(input: StartInput, ip: string): Promise<string> {
@@ -32,8 +32,8 @@ export async function startGoogleSignIn(input: StartInput, ip: string): Promise<
   const verifier = randomToken(48); // 64 characters (PKCE allows 43 to 128)
   await query("DELETE FROM oauth_states WHERE expires_at < now()"); // housekeeping
   await query(
-    `INSERT INTO oauth_states (state, code_verifier, nonce, mode, account_type, class_id, teacher_note, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(secs => $8))`,
+    `INSERT INTO oauth_states (state, code_verifier, nonce, mode, account_type, class_id, teacher_note, contact_number, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(secs => $9))`,
     [
       state,
       verifier,
@@ -42,6 +42,7 @@ export async function startGoogleSignIn(input: StartInput, ip: string): Promise<
       input.mode === "register" ? input.accountType : null,
       input.mode === "register" ? input.classId : null,
       input.mode === "register" ? input.teacherNote : null,
+      input.mode === "register" ? input.contactNumber : null,
       STATE_TTL_SECONDS,
     ],
   );
@@ -55,13 +56,13 @@ export async function startGoogleSignIn(input: StartInput, ip: string): Promise<
   return buildAuthUrl({ state, nonce, verifier });
 }
 
-type StateRow = { mode: "login" | "register"; code_verifier: string; nonce: string; account_type: AccountType | null; class_id: number | null; teacher_note: string | null };
+type StateRow = { mode: "login" | "register"; code_verifier: string; nonce: string; account_type: AccountType | null; class_id: number | null; teacher_note: string | null; contact_number: string | null };
 
 /** Use up a state: it works once, and only while it has not expired. */
 async function takeState(state: string): Promise<StateRow | null> {
   const rows = await query<StateRow>(
     `DELETE FROM oauth_states WHERE state = $1 AND expires_at > now()
-     RETURNING mode, code_verifier, nonce, account_type, class_id, teacher_note`,
+     RETURNING mode, code_verifier, nonce, account_type, class_id, teacher_note, contact_number`,
     [state.slice(0, 200)],
   );
   return rows[0] ?? null;
@@ -102,9 +103,9 @@ export async function completeGoogleSignIn(input: {
 }
 
 async function finishLogin(profile: GoogleProfile): Promise<Completion> {
-  type Row = { id: number; role: "student" | "teacher" | "admin"; google_sub: string | null; session_version: number; must_change_password: boolean; teacher_status: "pending" | "approved" | "rejected" | "deactivated" | null };
-  let user = (await query<Row>("SELECT id, role, google_sub, session_version, must_change_password, teacher_status FROM users WHERE google_sub = $1", [profile.sub]))[0];
-  if (!user) user = (await query<Row>("SELECT id, role, google_sub, session_version, must_change_password, teacher_status FROM users WHERE email = $1", [profile.email]))[0];
+  type Row = { id: number; role: "student" | "teacher" | "admin"; google_sub: string | null; session_version: number; must_change_password: boolean; teacher_status: "pending" | "approved" | "rejected" | "deactivated" | null; outside_status: "pending" | "approved" | "rejected" | "deactivated" | null };
+  let user = (await query<Row>("SELECT id, role, google_sub, session_version, must_change_password, teacher_status, outside_status FROM users WHERE google_sub = $1", [profile.sub]))[0];
+  if (!user) user = (await query<Row>("SELECT id, role, google_sub, session_version, must_change_password, teacher_status, outside_status FROM users WHERE email = $1", [profile.email]))[0];
   if (!user) throw new GoogleSignInError("noaccount"); // the person must register first (with the class code, if a student)
   if (user.role === "admin") throw new GoogleSignInError("admin"); // checked BEFORE anything is linked
   if (user.google_sub && user.google_sub !== profile.sub) throw new GoogleSignInError("mismatch");
@@ -140,7 +141,7 @@ async function finishLogin(profile: GoogleProfile): Promise<Completion> {
     user = { ...user, google_sub: profile.sub, session_version: linked[0].session_version, must_change_password: false };
   }
   return {
-    to: homePathFor({ role: user.role, mustChangePassword: user.must_change_password, teacherStatus: user.teacher_status }),
+    to: homePathFor({ role: user.role, mustChangePassword: user.must_change_password, teacherStatus: user.teacher_status, outsideStatus: user.outside_status }),
     session: { userId: user.id, version: user.session_version },
   };
 }
@@ -148,7 +149,7 @@ async function finishLogin(profile: GoogleProfile): Promise<Completion> {
 async function finishRegister(profile: GoogleProfile, row: StateRow, ip: string): Promise<Completion> {
   if (profile.email === env.adminEmail) throw new GoogleSignInError("admin"); // nobody registers as the Hakimov
   const type = row.account_type;
-  if (type !== "student" && type !== "teacher") throw new GoogleSignInError("state");
+  if (type !== "student" && type !== "teacher" && type !== "outside") throw new GoogleSignInError("state");
   if (type === "student" && (row.class_id === null || !(await classExists(row.class_id)))) throw new GoogleSignInError("state");
 
   const taken = await query("SELECT 1 FROM users WHERE email = $1 OR google_sub = $2", [profile.email, profile.sub]);
@@ -163,10 +164,11 @@ async function finishRegister(profile: GoogleProfile, row: StateRow, ip: string)
     googleSub: profile.sub,
     classId: type === "student" ? row.class_id : null,
     teacherNote: type === "teacher" ? row.teacher_note : null,
+    contactNumber: type === "outside" ? row.contact_number : null,
   });
   if (!created) throw new GoogleSignInError("exists");
   return {
-    to: homePathFor({ role: type, mustChangePassword: false, teacherStatus: type === "teacher" ? "pending" : null }),
+    to: homePathFor({ role: type === "teacher" ? "teacher" : "student", mustChangePassword: false, teacherStatus: type === "teacher" ? "pending" : null, outsideStatus: type === "outside" ? "pending" : null }),
     session: { userId: created.id, version: created.sessionVersion },
   };
 }

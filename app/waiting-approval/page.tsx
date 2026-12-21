@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { StatusIcon } from "@/app/PublicArt";
-import { homePathFor, isBlockedTeacher, requireLoggedIn } from "@/lib/auth";
+
+import { homePathFor, isWaitingForApproval, requireLoggedIn } from "@/lib/auth";
+
 import { query } from "@/lib/db";
 import { env } from "@/lib/env";
 import { resendVerificationEmail } from "@/lib/email-verification";
@@ -30,22 +32,27 @@ export const metadata = { title: "Waiting for approval" };
 // allowed to use the site is sent on to their own home, so approved teachers (and students) never get stuck on this page.
 export default async function WaitingApprovalPage(props: { searchParams?: Promise<{ m?: string | string[] }> } = {}) {
   const user = await requireLoggedIn();
-  if (!isBlockedTeacher(user)) redirect(homePathFor(user));
+  if (!isWaitingForApproval(user)) redirect(homePathFor(user));
+  // Teachers and people from outside the school wait here; the words and the "Check again" link differ a little.
+  const outside = user.role === "student";
+  const status = outside ? user.outsideStatus : user.teacherStatus;
+  const who = outside ? "account" : "teacher account";
+  const checkHref = outside ? "/dashboard" : "/admin";
   const verified = user.role !== "teacher" || (await query<{ v: boolean }>("SELECT (email_verified_at IS NOT NULL) AS v FROM users WHERE id = $1", [user.id]))[0]?.v === true;
   const m = (await (props.searchParams ?? Promise.resolve({} as { m?: string }))).m;
   const note = typeof m === "string" ? MESSAGES[m] : undefined;
 
   return (
     <div className="card narrow pub-solo">
-      {user.teacherStatus === "pending" || user.teacherStatus === null ? (
+      {status === "pending" || status === null ? (
         <>
           <StatusIcon kind="hourglass" />
           <h1>Waiting for approval</h1>
-          <p className="pub-lead">Thank you, {user.name}. Your teacher account has been created, but the school has to approve it before you can use the site.</p>
+          <p className="pub-lead">Thank you, {user.name}. Your {who} has been created. Please wait until the owner or admin approves you; then you can use the site.</p>
           {/* Where things stand (decoration only; the real status is read on the server). */}
           <ol className="pub-steps" aria-label="Progress">
             <li className="pub-step-done">Account created</li>
-            <li className="pub-step-now">The school looks at your request</li>
+            <li className="pub-step-now">The owner or admin looks at your request</li>
             <li>You can start using the site</li>
           </ol>
           {verified ? (
@@ -63,20 +70,20 @@ export default async function WaitingApprovalPage(props: { searchParams?: Promis
           )}
           <p className="muted pub-lead">Then there is nothing else to do. Log in again later, or press the button to check now.</p>
           {/* /admin sends an approved teacher to their dashboard, and an unapproved one back here. */}
-          <p className="pub-actions"><Link href="/admin" className="btn">Check again</Link></p>
+          <p className="pub-actions"><Link href={checkHref} className="btn">Check again</Link></p>
         </>
-      ) : user.teacherStatus === "rejected" ? (
+      ) : status === "rejected" ? (
         <>
           <StatusIcon kind="stop" />
           <h1>Account not approved</h1>
-          <p className="pub-lead">The school did not approve this teacher account. If you think this is a mistake, please ask them directly.</p>
+          <p className="pub-lead">The school did not approve this {who}. If you think this is a mistake, please ask them directly.</p>
         </>
       ) : (
         <>
           <StatusIcon kind="pause" />
           <h1>Account switched off</h1>
-          <p className="pub-lead">The school has deactivated this teacher account, so you cannot use the site right now. Please ask them if you need it back.</p>
-          <p className="pub-actions"><Link href="/admin" className="btn">Check again</Link></p>
+          <p className="pub-lead">The school has deactivated this {who}, so you cannot use the site right now. Please ask them if you need it back.</p>
+          <p className="pub-actions"><Link href={checkHref} className="btn">Check again</Link></p>
         </>
       )}
     </div>

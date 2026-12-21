@@ -2,7 +2,7 @@
 // "Change my password": for any logged-in user (student or teacher), and for a student who has to
 // choose a new password after the teacher reset theirs.
 import { redirect } from "next/navigation";
-import { getClientIp, getCurrentUser, homePathFor, isBlockedTeacher, startSession } from "@/lib/auth";
+import { getClientIp, getCurrentUser, homePathFor, isWaitingForApproval, startSession } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { checkPasswordStrength, verifyPassword } from "@/lib/password";
 import { storeNewPassword } from "@/lib/password-change";
@@ -21,7 +21,7 @@ export async function changePasswordAction(_prev: PasswordFormState, formData: F
   // getCurrentUser (not requireUser): a user who MUST change their password has to be able to reach this.
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (isBlockedTeacher(user)) redirect("/waiting-approval"); // waiting / rejected / deactivated teachers can do nothing here
+  if (isWaitingForApproval(user)) redirect("/waiting-approval"); // waiting / rejected / deactivated teachers can do nothing here
 
   const current = field(formData, "current");
   const next = field(formData, "next");
