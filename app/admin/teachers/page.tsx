@@ -13,8 +13,8 @@ export const metadata = { title: "Teachers" };
 const STATUS_TEXT = { pending: "Waiting", approved: "Approved", rejected: "Rejected", deactivated: "Deactivated" } as const;
 
 /** The words next to each teacher's email. */
-function emailBadgeText(verifiedByGoogle: boolean): string {
-  return verifiedByGoogle ? "email verified by Google" : "email NOT verified";
+function emailBadgeText(t: TeacherRow): string {
+  return t.emailVerified ? (t.usesGoogle ? "email verified by Google" : "email verified") : "email NOT verified";
 }
 
 function Who({ t, avatar }: { t: TeacherRow; avatar: ReturnType<typeof avatarPropsFor> }) {
@@ -29,9 +29,9 @@ function Who({ t, avatar }: { t: TeacherRow; avatar: ReturnType<typeof avatarPro
       </td>
       <td>
         {t.email}
-        {/* Plain-text proof status: only a Google sign-in proves the email (a password sign-up never does). */}
+        {/* Plain-text proof status: a Google sign-in or the emailed link proves the email. */}
         <br />
-        <span className={`badge ${t.usesGoogle ? "badge-approved" : "badge-rejected"}`}>{emailBadgeText(t.usesGoogle)}</span>
+        <span className={`badge ${t.emailVerified ? "badge-approved" : "badge-rejected"}`}>{emailBadgeText(t)}</span>
       </td>
     </>
   );
@@ -71,7 +71,7 @@ export default async function TeachersPage() {
                   <td>{formatDate(t.createdAt)}</td>
                   <td>
                     <div className="row-actions">
-                      <TeacherStatusButton teacherId={t.id} name={t.name} kind="approve" emailVerified={t.usesGoogle} />
+                      <TeacherStatusButton teacherId={t.id} name={t.name} kind="approve" emailVerified={t.emailVerified} />
                       <TeacherStatusButton teacherId={t.id} name={t.name} kind="reject" />
                     </div>
                   </td>
@@ -120,7 +120,7 @@ export default async function TeachersPage() {
                   <Who t={t} avatar={avatarOf(t)} />
                   <td><span className={`badge badge-${t.status}`}>{STATUS_TEXT[t.status]}</span></td>
                   <td>{t.changedAt ? formatDate(t.changedAt) : <span className="muted">–</span>}</td>
-                  <td><TeacherStatusButton teacherId={t.id} name={t.name} kind="approve" label="Approve again" emailVerified={t.usesGoogle} /></td>
+                  <td><TeacherStatusButton teacherId={t.id} name={t.name} kind="approve" label="Approve again" emailVerified={t.emailVerified} /></td>
                 </tr>
               ))}
             </tbody>

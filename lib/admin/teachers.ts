@@ -2,6 +2,7 @@
 // each teacher checks. Only the Hakimov's pages and actions may call the functions that change anything
 // (every action calls requireAdmin first). Never selects a password hash.
 import { query, withTransaction } from "../db";
+import { env } from "../env";
 import { listClassesWithCounts, type ClassWithCount } from "./classes";
 
 export type TeacherStatusValue = "pending" | "approved" | "rejected" | "deactivated";
@@ -16,13 +17,14 @@ export type TeacherRow = {
   createdAt: Date;
   changedAt: Date | null;
   usesGoogle: boolean;
+  emailVerified: boolean; // the owner of the address proved it (Google, or the emailed link)
 };
 
 /** Every teacher account, newest first. A school has a handful, so one query without paging is fine. */
 export async function listTeachers(): Promise<TeacherRow[]> {
   return query<TeacherRow>(
     `SELECT u.id, u.name, u.avatar_version AS "avatarVersion", u.email, u.teacher_note AS note, u.teacher_status AS status, u.created_at AS "createdAt",
-            u.teacher_status_changed_at AS "changedAt", (u.google_sub IS NOT NULL) AS "usesGoogle"
+            u.teacher_status_changed_at AS "changedAt", (u.google_sub IS NOT NULL) AS "usesGoogle", (u.email_verified_at IS NOT NULL) AS "emailVerified"
        FROM users u
       WHERE u.role = 'teacher'
       ORDER BY u.created_at DESC, u.id DESC`,
@@ -42,8 +44,9 @@ export async function setTeacherStatus(teacherId: number, to: "approved" | "reje
     `UPDATE users
         SET teacher_status = $2, teacher_status_changed_at = now(), teacher_status_changed_by = $3
       WHERE id = $1 AND role = 'teacher' AND teacher_status = ANY($4::text[])
+        AND ($2 <> 'approved' OR email_verified_at IS NOT NULL OR NOT $5::boolean)
       RETURNING id`,
-    [teacherId, to, adminId, ALLOWED_MOVES[to]],
+    [teacherId, to, adminId, ALLOWED_MOVES[to], env.mailEnabled],
   );
   return done.length > 0;
 }

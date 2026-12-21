@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { query } from "@/lib/db";
 import { endSession, getClientIp, homePathFor, startSession, type TeacherStatus } from "@/lib/auth";
+import { sendVerificationEmail } from "@/lib/email-verification";
 import { checkPasswordStrength, hashPassword, verifyPassword } from "@/lib/password";
 import { BUSY_MESSAGE, LIMITS, clearFailures, readCounters, recordFailure, waitFor, withPasswordCheckSlot } from "@/lib/rate-limit";
 import { checkCreationLimits, checkStudentAccessCode, classExists, cleanTeacherNote, createAccount, parseAccountType, waitMessage } from "@/lib/registration";
@@ -125,6 +126,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   });
   if (!created) return { error: "An account with that email already exists. Try logging in instead.", values };
 
+  if (accountType === "teacher") await sendVerificationEmail(created.id).catch(() => false); // best effort: they can ask again on the waiting page
   await startSession(created.id, created.sessionVersion);
   // A student goes to their tests; a new teacher is PENDING and goes to "Waiting for approval".
   redirect(homePathFor({ role: accountType, mustChangePassword: false, teacherStatus: accountType === "teacher" ? "pending" : null }));

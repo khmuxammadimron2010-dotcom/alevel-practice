@@ -121,7 +121,8 @@ async function finishLogin(profile: GoogleProfile): Promise<Completion> {
     try {
       linked = await query<{ session_version: number }>(
         `UPDATE users
-            SET google_sub = $1, password_hash = NULL, must_change_password = false, session_version = session_version + 1
+            SET google_sub = $1, password_hash = NULL, must_change_password = false, session_version = session_version + 1,
+                email_verified_at = COALESCE(email_verified_at, now())
           WHERE id = $2 AND google_sub IS NULL AND role <> 'admin'
           RETURNING session_version`,
         [profile.sub, user.id],

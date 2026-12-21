@@ -68,6 +68,7 @@ other file and never paste `.env` into a chat.
 | `ADMIN_NAME` | optional | The name shown for the admin before "Log out" (default `Teacher`). If set, an existing admin account is renamed to it at start-up (name only) |
 | `ADMIN_PASSWORD` | yes | The teacher's first password (used only when the account is first created) |
 | `AI_MARKS_NEED_TEACHER` | optional | default on: every AI mark waits for a teacher to confirm it on the Review page; `0` = only unsure answers |
+| `RESEND_API_KEY`, `MAIL_FROM` | optional | Email (Resend) for teacher email verification; also needs `APP_URL`. Unset = no email and no verification rule |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | optional | AI helper on the check page (suggested marks only; default model `google/gemini-3.8-flash`) |
 | `ANTHROPIC_API_KEY` | for AI marking | Claude API key. Without it, tests wait in the queue |
 | `MARKING_MODEL` | optional | Default `claude-sonnet-5-5` |

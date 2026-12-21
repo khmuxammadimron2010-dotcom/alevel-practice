@@ -143,6 +143,18 @@ export const env = {
       return null;
     }
   },
+  // --- Email sending (teacher email verification). Optional: without both values no email is sent and the Hakimov's
+  // "email NOT verified" warning on /admin/teachers stays as the only check.
+  get resendApiKey(): string | null {
+    return process.env.RESEND_API_KEY?.trim() || null;
+  },
+  /** The sender, for example "Dombit <noreply@yourdomain.com>" (Resend's test sender is "onboarding@resend.dev"). */
+  get mailFrom(): string | null {
+    return process.env.MAIL_FROM?.trim() || null;
+  },
+  get mailEnabled(): boolean {
+    return Boolean(this.resendApiKey && this.mailFrom && this.appUrl);
+  },
   /** Only these email domains may sign in with Google (comma separated, lower case). Empty = any Google account. */
   get googleAllowedDomains(): string[] {
     return (process.env.GOOGLE_ALLOWED_DOMAINS ?? "")

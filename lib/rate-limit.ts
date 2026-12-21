@@ -36,6 +36,8 @@ export const LIMITS = {
   googleCallbackPerIp: 60, // Google sign-ins finished per IP per 15 min
   avatarUploadsPerHour: 10, // personal picture uploads per user per hour (key `avatar:upload:user:<id>`)
   bookDownloadsPerHour: 60, // PDF reads/downloads per user per hour (key `book:file:user:<id>`)
+  verifyEmailsPerHour: 3, // verification emails per teacher per hour (key `verify:send:user:<id>`)
+  verifyLinksPerIp: 30, // verification link tries per IP per 15 min
   aiSuggestionsPerHour: 120, // "Ask AI for a suggestion" clicks per staff user per hour (key `suggest:user:<id>`)
   bookUploadsPerHour: 10, // PDF uploads per staff user per hour (key `book:upload:user:<id>`)
 };

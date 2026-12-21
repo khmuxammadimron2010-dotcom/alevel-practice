@@ -181,7 +181,7 @@ describe("/admin/teachers: is the teacher's email proved?", () => {
       "INSERT INTO users (email, name, password_hash, role, teacher_status) VALUES ('pw.teacher@redteam.test', 'Pat Password', 'x', 'teacher', 'pending')",
     );
     await w.rows(
-      "INSERT INTO users (email, name, password_hash, google_sub, role, teacher_status) VALUES ('g.teacher@redteam.test', 'Gina Google', NULL, 'g-gina', 'teacher', 'pending')",
+      "INSERT INTO users (email, name, password_hash, google_sub, role, teacher_status, email_verified_at) VALUES ('g.teacher@redteam.test', 'Gina Google', NULL, 'g-gina', 'teacher', 'pending', now())",
     );
     // the Hakimov's own session cookie, made the same way the site makes it
     const adminVersion = (await w.rows("SELECT session_version FROM users WHERE id = $1", [w.adminId]))[0].session_version as number;
@@ -203,7 +203,7 @@ describe("/admin/teachers: is the teacher's email proved?", () => {
     expect(forms).toMatch(/NOT been verified/);
     expect(forms).toMatch(/kind === "approve" && !emailVerified \? UNVERIFIED_APPROVE/);
     // both places that approve (the waiting list and "Approve again") pass the verified flag from the database
-    expect(page.match(/kind="approve"[^>]*emailVerified=\{t\.usesGoogle\}/g)?.length).toBe(2);
+    expect(page.match(/kind="approve"[^>]*emailVerified=\{t\.emailVerified\}/g)?.length).toBe(2);
     expect(page).toMatch(/await requireAdmin\(\)/);
     expect(fs.readFileSync(path.join(ROOT, "app/actions/teachers.ts"), "utf8")).not.toMatch(/google_sub|usesGoogle/); // approval is not blocked
   });

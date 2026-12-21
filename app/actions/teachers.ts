@@ -18,7 +18,7 @@ function teacherIdOf(formData: FormData): number | null {
 async function changeStatus(formData: FormData, to: "approved" | "rejected" | "deactivated", adminId: number, done: string): Promise<TeacherActionState> {
   const teacherId = teacherIdOf(formData);
   if (!teacherId) return { error: "Unknown teacher." };
-  if (!(await setTeacherStatus(teacherId, to, adminId))) return { error: "That teacher was not found, or their status has already changed." };
+  if (!(await setTeacherStatus(teacherId, to, adminId))) return { error: "That teacher was not found, their status has already changed, or (when email sending is on) their email is not verified yet." };
   revalidatePath("/admin", "layout");
   return { done };
 }

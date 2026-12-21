@@ -2,15 +2,38 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { StatusIcon } from "@/app/PublicArt";
 import { homePathFor, isBlockedTeacher, requireLoggedIn } from "@/lib/auth";
+import { query } from "@/lib/db";
+import { env } from "@/lib/env";
+import { resendVerificationEmail } from "@/lib/email-verification";
+
+// Only our own fixed sentences are ever shown (the page never prints text from the address bar).
+const MESSAGES: Record<string, string> = {
+  sent: "We sent you an email. Open the link in it.",
+  limit: "Too many emails were sent. Please try again in an hour.",
+  off: "Email is not set up on this site yet. Please ask the school office.",
+  fail: "The email could not be sent. Please try again later.",
+};
+
+async function resendAction(): Promise<void> {
+  "use server";
+  const user = await requireLoggedIn(); // the id comes from the session, never from the form
+  if (user.role !== "teacher") redirect("/login");
+  const text = await resendVerificationEmail(user.id);
+  const code = text.startsWith("We sent") ? "sent" : text.startsWith("Too many") ? "limit" : text.startsWith("Email is not") ? "off" : "fail";
+  redirect(`/waiting-approval?m=${code}`);
+}
 
 export const metadata = { title: "Waiting for approval" };
 
 // Where a teacher lands until the Hakimov has approved their account (and where a rejected or deactivated teacher is sent).
 // It uses requireLoggedIn (not requireUser), because every OTHER protected page sends unapproved teachers here. Anyone who is
 // allowed to use the site is sent on to their own home, so approved teachers (and students) never get stuck on this page.
-export default async function WaitingApprovalPage() {
+export default async function WaitingApprovalPage(props: { searchParams?: Promise<{ m?: string | string[] }> } = {}) {
   const user = await requireLoggedIn();
   if (!isBlockedTeacher(user)) redirect(homePathFor(user));
+  const verified = user.role !== "teacher" || (await query<{ v: boolean }>("SELECT (email_verified_at IS NOT NULL) AS v FROM users WHERE id = $1", [user.id]))[0]?.v === true;
+  const m = (await (props.searchParams ?? Promise.resolve({} as { m?: string }))).m;
+  const note = typeof m === "string" ? MESSAGES[m] : undefined;
 
   return (
     <div className="card narrow pub-solo">
@@ -25,7 +48,20 @@ export default async function WaitingApprovalPage() {
             <li className="pub-step-now">The school looks at your request</li>
             <li>You can start using the site</li>
           </ol>
-          <p className="muted pub-lead">There is nothing else to do. Log in again later, or press the button to check now.</p>
+          {verified ? (
+            <p className="pub-lead">Your email address is confirmed.</p>
+          ) : (
+            <div className="notice-amber" role="status">
+              <p>Please confirm your email address. We sent a link to {user.email}.</p>
+              {note && <p>{note}</p>}
+              {env.mailEnabled && (
+                <form action={resendAction}>
+                  <button type="submit" className="btn">Send the email again</button>
+                </form>
+              )}
+            </div>
+          )}
+          <p className="muted pub-lead">Then there is nothing else to do. Log in again later, or press the button to check now.</p>
           {/* /admin sends an approved teacher to their dashboard, and an unapproved one back here. */}
           <p className="pub-actions"><Link href="/admin" className="btn">Check again</Link></p>
         </>

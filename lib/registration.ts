@@ -94,8 +94,8 @@ export async function createAccount(account: NewAccount): Promise<{ id: number; 
   if (!isTeacher && account.classId === null) throw new Error("A student needs a class.");
   try {
     const rows = await query<{ id: number; session_version: number }>(
-      `INSERT INTO users (email, name, password_hash, google_sub, role, teacher_status, teacher_note, class_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO users (email, name, password_hash, google_sub, role, teacher_status, teacher_note, class_id, email_verified_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $4::text IS NOT NULL THEN now() END)
        ON CONFLICT (email) DO NOTHING RETURNING id, session_version`,
       [
         account.email,
