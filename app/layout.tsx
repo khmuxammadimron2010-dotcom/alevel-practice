@@ -59,7 +59,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       {/* suppressHydrationWarning: browser extensions (e.g. Grammarly: data-gr-ext-installed) add attributes to <body>
           before React starts. This only ignores ATTRIBUTE differences on <body> itself, not on anything inside it. */}
-      <body suppressHydrationWarning>
+      {/* with-menu: on a laptop the header is the menu panel on the left. A visitor who is not logged in has almost no links,
+          so they get no panel: the logo and links stand straight on the page (guest). */}
+      <body className={user ? "with-menu" : "guest"} suppressHydrationWarning>
         {/* The snow layer (.snow in globals.css) is switched off: to bring it back, render <div className="snow" aria-hidden="true" /> here. */}
         {/* Keyboard users can jump past the menu straight to the page content (shown only while it has focus). */}
         <a href="#main" className="ui-skip-link">

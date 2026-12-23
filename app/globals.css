@@ -571,22 +571,27 @@ a.btn { text-decoration: none; } /* a link that looks like a button (the "Check 
 }
 
 /* On a wide screen (laptop / desktop) the menu is a fixed panel on the LEFT, always visible, at full height; the page sits to its right.
+   Only for people who are logged in (<body class="with-menu">, app/layout.tsx).
    Below 861px (phones, small tablets) it stays the normal top header that wraps (see the phone rules further down).
    `screen` only, so printed pages (which hide the header) get no left gap. */
 @media screen and (min-width: 861px) {
-  body { padding-left: 15rem; }
-  .site-header { position: fixed; top: 0; bottom: 0; left: 0; width: 15rem; z-index: 40; overflow-y: auto; scrollbar-width: thin; border-bottom: 0; border-right: 1px solid var(--border); }
-  .site-header::before { right: 0; } /* the violet bar stays across the top of the panel */
-  .site-header .container { max-width: none; min-height: 100%; margin: 0; padding: 1.1rem 0.9rem 1rem; display: flex; flex-direction: column; }
-  .header-inner { flex: 1 1 auto; flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; gap: 1rem; }
-  .brand { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
-  .nav { flex: 1 1 auto; flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; gap: 0.15rem; margin: 0; }
-  .nav a { border-radius: var(--radius-sm); padding: 0.55rem 0.8rem; }
-  .nav form { flex-direction: column; align-items: stretch; gap: 0.5rem; margin: auto 0 0; padding-top: 0.8rem; border-top: 1px solid var(--border); }
-  .nav-name { max-width: none; white-space: normal; overflow-wrap: anywhere; }
-  .nav form .btn { width: 100%; }
-  .theme-toggle { position: absolute; top: 0.9rem; right: 0.8rem; } /* the switch sits at the top right of the panel */
+  .with-menu { padding-left: 15rem; }
+  .with-menu .site-header { position: fixed; top: 0; bottom: 0; left: 0; width: 15rem; z-index: 40; overflow-y: auto; scrollbar-width: thin; border-bottom: 0; border-right: 1px solid var(--border); }
+  .with-menu .site-header::before { right: 0; } /* the violet bar stays across the top of the panel */
+  .with-menu .site-header .container { max-width: none; min-height: 100%; margin: 0; padding: 1.1rem 0.9rem 1rem; display: flex; flex-direction: column; }
+  .with-menu .header-inner { flex: 1 1 auto; flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; gap: 1rem; }
+  .with-menu .brand { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+  .with-menu .nav { flex: 1 1 auto; flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; gap: 0.15rem; margin: 0; }
+  .with-menu .nav a { border-radius: var(--radius-sm); padding: 0.55rem 0.8rem; }
+  .with-menu .nav form { flex-direction: column; align-items: stretch; gap: 0.5rem; margin: auto 0 0; padding-top: 0.8rem; border-top: 1px solid var(--border); }
+  .with-menu .nav-name { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  .with-menu .nav form .btn { width: 100%; }
+  .with-menu .theme-toggle { position: absolute; top: 0.9rem; right: 0.8rem; } /* the switch sits at the top right of the panel */
 }
+/* Not logged in: no panel and no bar behind the logo, it stands straight on the page (logo left, links right). */
+.guest .site-header { background: transparent; border: 0; box-shadow: none; }
+.guest .site-header::before { display: none; }
+.guest .site-header .container { max-width: none; padding-left: clamp(0.75rem, 2.5vw, 2rem); padding-right: clamp(0.75rem, 2.5vw, 2rem); }
 /* ---------- phones ---------- */
 @media (max-width: 640px) {
   .container { padding: 1rem 0.75rem; }
