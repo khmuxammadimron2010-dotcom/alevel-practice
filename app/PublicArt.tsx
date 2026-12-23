@@ -106,7 +106,7 @@ export function PublicHero({ eyebrow, title, text }: { eyebrow: string; title: s
       <p className="pub-hero-title">{title}</p>
       <p className="pub-hero-text">{text}</p>
       {/* The particle cloud; the drawn picture is what people see when animation is off. */}
-      <ShapeStage shapes={SHOWCASE} captions zoom={0.66} className="wow-stage wow-stage-hero">
+      <ShapeStage shapes={SHOWCASE} captions spells zoom={0.66} className="wow-stage wow-stage-hero">
         <StudyIllustration />
       </ShapeStage>
       <ul className="pub-points">

@@ -14,6 +14,7 @@ import { SubjectTile } from "@/components/SubjectTile";
 import { CardFx } from "@/components/wow/CardFx";
 import { CountUp } from "@/components/wow/CountUp";
 import { ShapeStage } from "@/components/wow/ShapeStage";
+import { Welcome } from "@/components/wow/Welcome";
 import { shapeForSubject, SHOWCASE } from "@/lib/wow/shapes";
 
 export const metadata = { title: "My tests" };
@@ -40,6 +41,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="stu-page">
+      <Welcome name={firstName} />
       {/* Greeting: first name + today's date (UTC, so the server and the browser never disagree) + three small numbers. */}
       <header className="stu-hero">
         <div className="stu-hero-text">

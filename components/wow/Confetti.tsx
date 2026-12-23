@@ -3,6 +3,7 @@
 // also gets fireworks. Runs once for a few seconds on a see-through canvas over the page (it never blocks a click), then
 // removes itself. Colours come from the theme (globals.css), never from here.
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 const SYMBOLS = ["π", "∑", "√", "∫", "Δ", "∞", "λ", "θ", "A*"];
 const COLOUR_ROLES = ["--spark", "--brand", "--accent", "--spark", "--link"];
@@ -19,7 +20,7 @@ export function Confetti({ level, onDone }: { level: 1 | 2 | 3; onDone: () => vo
     const pen = canvas?.getContext("2d");
     if (!canvas || !pen) return;
     const scale = Math.min(window.devicePixelRatio || 1, 2);
-    const [w, h] = [window.innerWidth, window.innerHeight];
+    const [w, h] = [canvas.clientWidth, canvas.clientHeight];
     canvas.width = w * scale;
     canvas.height = h * scale;
     pen.scale(scale, scale);
@@ -101,5 +102,6 @@ export function Confetti({ level, onDone }: { level: 1 | 2 | 3; onDone: () => vo
     return () => cancelAnimationFrame(frame);
   }, [level]);
 
-  return <canvas ref={ref} className="wow-confetti" aria-hidden="true" />;
+  // straight into <body>, so no animated parent can move it
+  return createPortal(<canvas ref={ref} className="wow-confetti" aria-hidden="true" />, document.body);
 }

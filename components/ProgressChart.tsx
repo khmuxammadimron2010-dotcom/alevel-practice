@@ -168,25 +168,28 @@ export function LineChart({
       </svg>
 
       {/* The same numbers as a table for screen readers (kept off-screen, no layout cost). */}
-      <table className="chart-sr-only">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Test</th>
-            <th scope="col">Score</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((p) => (
-            <tr key={p.id}>
-              <td>{formatChartDate(p.at, true)}</td>
-              <td>{p.label}</td>
-              <td>{`${p.percent}%${p.provisional ? " (provisional)" : ""}`}</td>
+      {/* The class is on a wrapper: a table ignores width: 1px, and it made the page wider than a phone screen. */}
+      <div className="chart-sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Test</th>
+              <th scope="col">Score</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shown.map((p) => (
+              <tr key={p.id}>
+                <td>{formatChartDate(p.at, true)}</td>
+                <td>{p.label}</td>
+                <td>{`${p.percent}%${p.provisional ? " (provisional)" : ""}`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

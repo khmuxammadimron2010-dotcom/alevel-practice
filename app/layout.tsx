@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { getCurrentUser, isWaitingForApproval } from "@/lib/auth";
 import { logoutAction } from "@/app/actions/auth";
+import { PageFx } from "@/components/wow/PageFx";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar } from "@/components/Avatar";
 import { avatarPropsFor } from "@/lib/avatars-view";
@@ -123,6 +124,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         {/* Students report that they are on the site (see components/PresenceBeat.tsx); nobody else is tracked. */}
         {(full?.role === "student" || full?.role === "teacher") && <PresenceBeat />}
+        {/* Sparks from the clicked link and the circle that opens the next page (decoration, off with reduced motion). */}
+        <PageFx />
         <main id="main" className="container">{children}</main>
         <footer className="container site-footer">
           <strong>{site.schoolName}</strong>

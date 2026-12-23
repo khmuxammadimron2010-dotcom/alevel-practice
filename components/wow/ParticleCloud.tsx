@@ -9,14 +9,18 @@
 // Colours are never written here: the dots use the CSS `color` of the canvas and its --cloud-accent (globals.css).
 import { useEffect, useRef } from "react";
 import { makeShape, rippleHeight, type Shape, type ShapeName } from "@/lib/wow/shapes";
+import { wordDots } from "./word";
 
 const FAR = 3.2; // distance of the "camera"
 
-type Props = { shape: ShapeName; className?: string; dots?: number; zoom?: number };
+/** A shape, or a word to spell: "word:Amina". */
+export type CloudTarget = ShapeName | `word:${string}`;
+
+type Props = { shape: CloudTarget; className?: string; dots?: number; zoom?: number };
 
 export function ParticleCloud({ shape, className = "wow-cloud", dots = 1500, zoom = 1 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const goTo = useRef<((name: ShapeName) => void) | null>(null);
+  const goTo = useRef<((name: CloudTarget) => void) | null>(null);
   const first = useRef(shape);
 
   // A new shape does not restart anything: the dots just get new places to fly to.
@@ -32,12 +36,24 @@ export function ParticleCloud({ shape, className = "wow-cloud", dots = 1500, zoo
     const total = window.matchMedia("(max-width: 760px)").matches ? Math.round(dots * 0.6) : dots;
     let live = total;
     const made = new Map<ShapeName, Shape>();
-    const get = (name: ShapeName) => {
-      let s = made.get(name);
-      if (!s) made.set(name, (s = makeShape(name, total)));
+    const get = (name: CloudTarget): Shape => {
+      if (name.startsWith("word:")) {
+        const word = wordDots(name.slice(5), total); // not kept: it changes with every letter typed
+        if (!word) return get("globe");
+        const points = new Float32Array(total * 3);
+        for (let i = 0; i < total; i++) {
+          points[i * 3] = word.x[i];
+          points[i * 3 + 1] = word.y[i];
+          points[i * 3 + 2] = (Math.random() - 0.5) * 0.05;
+        }
+        return { points, accent: word.accent };
+      }
+      const shape = name as ShapeName;
+      let s = made.get(shape);
+      if (!s) made.set(shape, (s = makeShape(shape, total)));
       return s;
     };
-    let current: ShapeName = first.current;
+    let current: CloudTarget = first.current;
     let target = get(current);
 
     // Every dot starts far away in a random direction, so the first shape assembles out of nothing.
@@ -61,9 +77,10 @@ export function ParticleCloud({ shape, className = "wow-cloud", dots = 1500, zoo
     };
     goTo.current = (name) => {
       if (name === current) return;
+      const typing = name.startsWith("word:") && current.startsWith("word:");
       current = name;
       target = get(name);
-      kick(2.6);
+      kick(typing ? 0.5 : 2.6); // one more letter is a small move, a new shape is a big one
     };
 
     let width = 0;
@@ -108,6 +125,8 @@ export function ParticleCloud({ shape, className = "wow-cloud", dots = 1500, zoo
     let clock = 0;
     let slow = 0;
     let tick = 0;
+    let turn = 0;
+    let size = 0;
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       const gap = now - last;
@@ -125,10 +144,17 @@ export function ParticleCloud({ shape, className = "wow-cloud", dots = 1500, zoo
 
       leanX += (wantX - leanX) * 0.06;
       leanY += (wantY - leanY) * 0.06;
-      const [sy, cy] = [Math.sin(clock * 0.45 + leanY), Math.cos(clock * 0.45 + leanY)];
-      const tilt = 0.32 + leanX;
+      // A shape keeps turning. A word comes round to the front and only sways, or nobody could read it.
+      const isWord = current.startsWith("word:");
+      const front = Math.round(turn / (Math.PI * 2)) * Math.PI * 2;
+      if (isWord) turn += (front + Math.sin(clock * 1.1) * 0.28 - turn) * Math.min(1, dt * 5);
+      else turn += dt * 0.45;
+      const around = turn + leanY * (isWord ? 0.4 : 1);
+      const [sy, cy] = [Math.sin(around), Math.cos(around)];
+      const tilt = (isWord ? 0 : 0.32) + leanX * (isWord ? 0.5 : 1);
       const [sx, cx] = [Math.sin(tilt), Math.cos(tilt)];
-      const size = Math.min(width, height) * 0.46 * zoom;
+      const wanted = isWord ? Math.min(width * 0.4, height * 0.9) : Math.min(width, height) * 0.46 * zoom;
+      size = size === 0 ? wanted : size + (wanted - size) * Math.min(1, dt * 6);
       const drag = Math.exp(-6.2 * dt);
       const isWave = current === "wave";
       const goal = target.points;

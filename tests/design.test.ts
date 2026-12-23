@@ -109,7 +109,7 @@ describe("two palettes: every colour is a variable, defined in the light or the 
     expect(used.size).toBeGreaterThan(30);
     // --wave-x / --wave-y / --wave-r are set by components/ThemeToggle.tsx at the moment of the theme change (the CSS has
     // fallbacks); --tilt-* / --light-* by components/wow/CardFx.tsx (also with fallbacks); --cloud-accent is set per stage in the CSS
-    const setByTheJavaScript = new Set(["--wave-x", "--wave-y", "--wave-r", "--tilt-x", "--tilt-y", "--light-x", "--light-y", "--cloud-accent"]);
+    const setByTheJavaScript = new Set(["--wave-x", "--wave-y", "--wave-r", "--tilt-x", "--tilt-y", "--light-x", "--light-y", "--enter-x", "--enter-y", "--cloud-accent"]);
     expect([...used].filter((name) => !light.has(name) && !setByTheJavaScript.has(name))).toEqual([]);
   });
 
@@ -392,9 +392,9 @@ describe("animations: CSS only, cheap, optional, and the same in both themes", (
     expect(read("components/wow/motion.ts")).toMatch(/prefers-reduced-motion: reduce/);
     expect(read("components/wow/motion.ts")).toMatch(/"reduced"[\s\S]*"off"/);
     const files = [...filesUnder("app", /\.tsx?$/), ...filesUnder("components", /\.tsx?$/)];
-    const users = files.filter((f) => /from "[^"]*\/(ParticleCloud|Confetti)"/.test(read(f)));
+    const users = files.filter((f) => /from "[^"]*\/(ParticleCloud|Confetti|BitRain)"/.test(read(f)));
     expect(users.sort()).toEqual(["components/wow/CardFx.tsx", "components/wow/ScoreReveal.tsx", "components/wow/ShapeStage.tsx"]);
-    for (const f of [...users, "components/wow/CountUp.tsx"]) expect(read(f), f).toMatch(/useWow\(\)|wowAllowed\(\)/);
+    for (const f of [...users, "components/wow/CountUp.tsx", "components/wow/Welcome.tsx", "components/wow/PageFx.tsx"]) expect(read(f), f).toMatch(/useWow\(\)|wowAllowed\(\)/);
   });
 
   it("the test-taking page stays calm: none of the show is used there", () => {

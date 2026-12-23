@@ -2,19 +2,22 @@
 import { useActionState } from "react";
 import { loginAction, type FormState } from "@/app/actions/auth";
 import { googleLoginAction } from "@/app/actions/google";
+import { markArrival } from "@/components/wow/welcome-flag";
+import { useLaptopFocus } from "@/components/wow/useLaptopFocus";
 
 const initial: FormState = {};
 
 export function LoginForm({ googleEnabled, notice }: { googleEnabled: boolean; notice: string | null }) {
   const [state, formAction, pending] = useActionState(loginAction, initial);
   const error = state.error ?? notice;
+  const firstBox = useLaptopFocus();
   return (
     <>
-      <form action={formAction} className="form pub-form">
+      <form action={formAction} onSubmit={() => markArrival("back")} className="form pub-form">
         {error && <p className="error" role="alert">{error}</p>}
         <label>
           Email
-          <input type="email" name="email" defaultValue={state.values?.email} autoComplete="email" required autoFocus />
+          <input type="email" name="email" defaultValue={state.values?.email} autoComplete="email" required ref={firstBox} />
         </label>
         <label>
           Password

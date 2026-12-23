@@ -4,6 +4,9 @@ import { requireStudent } from "@/lib/auth";
 import { getSubjectWithTopics } from "@/lib/student/catalog";
 import { startTestAction } from "@/app/actions/attempts";
 import { SubjectTile } from "@/components/SubjectTile";
+import { CardFx } from "@/components/wow/CardFx";
+import { ShapeStage } from "@/components/wow/ShapeStage";
+import { shapeForSubject } from "@/lib/wow/shapes";
 import { paperOf, parsePaperFilter, sortTopics } from "@/lib/student/topic-order";
 
 // Student: the topics of one subject, how many questions each has, and a Start button.
@@ -35,6 +38,7 @@ export default async function SubjectPage({
             {subject.topics.length} topic{subject.topics.length === 1 ? "" : "s"}
           </p>
         </div>
+        <ShapeStage shapes={[shapeForSubject(subject.name)]} dots={1300} zoom={0.68} className="wow-stage wow-stage-dash wow-stage-subject" />
       </header>
       {notice === "empty" && <p className="error" role="alert">There are no questions for that choice yet. Please pick another level.</p>}
       {notice === "cooldown" && <p className="error" role="alert">Please wait a few minutes before starting or retaking another test.</p>}
@@ -68,6 +72,8 @@ export default async function SubjectPage({
                 const initial = t.asCount > 0 && t.a2Count > 0 ? "both" : t.asCount > 0 ? "AS" : "A2";
                 return (
                   <li key={t.id} className="stu-topic">
+                    {/* Computer Science: bits rain through the row under the mouse */}
+                    {shapeForSubject(subject.name) === "cube" && <CardFx shape="cube" bitsOnly />}
                     <div className="stu-topic-info">
                       <span className="stu-topic-name">{t.name}</span>
                       <span className="stu-chips">

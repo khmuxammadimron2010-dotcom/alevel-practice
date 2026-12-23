@@ -11,13 +11,16 @@ import { getMarkingState } from "@/lib/marking-status";
 import { formatAge, formatDateTime } from "@/lib/format";
 import { AdmIcon } from "./AdminIcons";
 import { todayLabel } from "./today-label";
+import { ShapeStage } from "@/components/wow/ShapeStage";
+import { Welcome } from "@/components/wow/Welcome";
+import { SHOWCASE } from "@/lib/wow/shapes";
 
 export const metadata = { title: "Teacher dashboard" };
 
 const number = (n: number) => n.toLocaleString("en-US");
 
 // The dashboard: the tests waiting for teachers (or, with automatic marking, the marking queue, the answers that need
-// review and today's AI usage), teacher approvals and quick links. A couple of small queries; no client JavaScript.
+// review and today's AI usage), teacher approvals and quick links. A couple of small queries; the only client JavaScript is AutoRefresh and decoration.
 export default async function AdminPage() {
   const user = await requireStaff();
   // An approved teacher gets their own dashboard (only their classes). The queue, AI usage and teacher approvals below
@@ -47,6 +50,7 @@ export default async function AdminPage() {
 
   return (
     <div className="adm-page">
+      <Welcome name="Hakimov" />
       <AutoRefresh seconds={10} />
 
       <header className="adm-hero">
@@ -56,6 +60,7 @@ export default async function AdminPage() {
           <p className="adm-hero-line">Welcome back. Here is how {schoolName} is doing right now.</p>
           <p className="muted adm-hero-meta">Signed in as {user.email}</p>
         </div>
+        <ShapeStage shapes={SHOWCASE} dots={1100} zoom={0.84} className="wow-stage wow-stage-dash" />
         {/* Rendered on the server, so the time moves every time AutoRefresh re-reads the page. */}
         <p className="muted dashboard-updated adm-updated">Last updated {formatClock(new Date())} (refreshes every 10 seconds)</p>
       </header>

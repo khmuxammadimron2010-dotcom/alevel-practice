@@ -3,6 +3,9 @@ import { useActionState, useState } from "react";
 import { registerAction, type FormState } from "@/app/actions/auth";
 import { googleRegisterAction } from "@/app/actions/google";
 import type { ClassRow } from "@/lib/classes";
+import { SPELL_EVENT } from "@/components/wow/ShapeStage";
+import { markArrival } from "@/components/wow/welcome-flag";
+import { useLaptopFocus } from "@/components/wow/useLaptopFocus";
 
 const initial: FormState = {};
 type AccountType = "student" | "teacher" | "outside";
@@ -20,9 +23,12 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
   const values = state.values ?? googleState.values;
   const [type, setType] = useState<AccountType>(values?.accountType === "teacher" || values?.accountType === "outside" ? values.accountType : "student");
   const error = state.error ?? googleState.error ?? notice;
+  const firstBox = useLaptopFocus();
+  // The dots on the side panel spell the first name while it is typed (it stays in this browser).
+  const spell = (name: string) => window.dispatchEvent(new CustomEvent(SPELL_EVENT, { detail: name.trim().split(/\s+/)[0] }));
 
   return (
-    <form action={formAction} className="form pub-form">
+    <form action={formAction} onSubmit={() => markArrival("new")} className="form pub-form">
       {error && <p className="error" role="alert">{error}</p>}
 
       {/* The choice at the top. Two radio buttons shown as a toggle: works with the keyboard, no JavaScript needed to submit. */}
@@ -44,7 +50,7 @@ export function RegisterForm({ classes, googleEnabled, notice }: { classes: Clas
 
       <label>
         Your name
-        <input type="text" name="name" defaultValue={values?.name} autoComplete="name" required autoFocus />
+        <input type="text" name="name" defaultValue={values?.name} autoComplete="name" required ref={firstBox} onChange={(e) => spell(e.target.value)} />
       </label>
       <label>
         Email

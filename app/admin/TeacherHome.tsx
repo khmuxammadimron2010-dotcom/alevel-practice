@@ -6,6 +6,9 @@ import { teachersMarkEverything } from "@/lib/teacher-checking";
 import { formatClock } from "@/lib/admin/dashboard";
 import { AdmIcon } from "./AdminIcons";
 import { todayLabel } from "./today-label";
+import { ShapeStage } from "@/components/wow/ShapeStage";
+import { Welcome } from "@/components/wow/Welcome";
+import { SHOWCASE } from "@/lib/wow/shapes";
 
 // A teacher's own dashboard (the same address as the Hakimov's, /admin): how many classes and students there are, how
 // many tests of their subjects wait to be checked (or, with automatic marking, how many answers wait for review), and
@@ -26,6 +29,7 @@ export async function TeacherHome() {
 
   return (
     <div className="adm-page">
+      <Welcome name={user.name.trim().split(/\s+/)[0] || user.name} />
       <header className="adm-hero">
         <div className="adm-hero-text">
           <p className="adm-eyebrow">{todayLabel()}</p>
@@ -33,6 +37,7 @@ export async function TeacherHome() {
           <p className="adm-hero-line">Welcome back. Here are your classes, your students and the marking waiting for you.</p>
           <p className="muted adm-hero-meta">Signed in as {user.email}</p>
         </div>
+        <ShapeStage shapes={SHOWCASE} dots={1100} zoom={0.84} className="wow-stage wow-stage-dash" />
         {/* Rendered on the server, so the time moves every time AutoRefresh re-reads the page. */}
         <p className="muted dashboard-updated adm-updated">Last updated {formatClock(new Date())} (refreshes every 10 seconds)</p>
       </header>
