@@ -31,6 +31,17 @@ export function shapeForSubject(name: string): ShapeName {
   return "globe";
 }
 
+/** The moving picture behind a subject's card (components/wow/scenes.ts). */
+export type SceneName = "bits" | "dna" | "lattice" | "field" | "graph" | "letters" | "market" | "ripple";
+
+const SCENE_OF_SHAPE: Record<ShapeName, SceneName> = { cube: "bits", helix: "dna", ring: "lattice", atom: "field", wave: "graph", book: "letters", globe: "ripple" };
+
+/** Which scene belongs to a subject; a subject we do not know gets the ripple. */
+export function sceneForSubject(name: string): SceneName {
+  if (/econom|business|account|commerce|financ/.test(name.toLowerCase())) return "market";
+  return SCENE_OF_SHAPE[shapeForSubject(name)];
+}
+
 /** A small repeatable random generator (same seed, same cloud). */
 export function seededRandom(seed: number): () => number {
   let a = seed >>> 0;

@@ -15,7 +15,7 @@ import { CardFx } from "@/components/wow/CardFx";
 import { CountUp } from "@/components/wow/CountUp";
 import { ShapeStage } from "@/components/wow/ShapeStage";
 import { Welcome } from "@/components/wow/Welcome";
-import { shapeForSubject, SHOWCASE } from "@/lib/wow/shapes";
+import { sceneForSubject, shapeForSubject, SHOWCASE } from "@/lib/wow/shapes";
 
 export const metadata = { title: "My tests" };
 
@@ -150,7 +150,7 @@ export default async function DashboardPage() {
             <div className="stu-subjects">
               {subjects.map((s) => (
                 <Link key={s.id} href={`/subjects/${s.id}`} className="stu-subject">
-                  <CardFx shape={shapeForSubject(s.name)} />
+                  <CardFx scene={sceneForSubject(s.name)} />
                   <SubjectTile name={s.name} />
                   <span className="stu-subject-name">{s.name}</span>
                   <span className="stu-chips">

@@ -1,6 +1,6 @@
 // The pure part of the big animations (lib/wow/shapes.ts): the 3D shapes, which subject gets which, and who gets confetti.
 import { describe, expect, it } from "vitest";
-import { celebrationLevel, makeShape, rippleHeight, SHAPE_LABELS, shapeForSubject, type ShapeName } from "@/lib/wow/shapes";
+import { celebrationLevel, makeShape, rippleHeight, sceneForSubject, SHAPE_LABELS, shapeForSubject, type ShapeName } from "@/lib/wow/shapes";
 
 const NAMES = Object.keys(SHAPE_LABELS) as ShapeName[];
 
@@ -29,6 +29,15 @@ describe("the particle shapes", () => {
 describe("which subject gets which shape", () => {
   it.each([["Biology", "helix"], ["Chemistry", "ring"], ["Physics", "atom"], ["Pure Mathematics", "wave"], ["Computer Science", "cube"], ["ICT", "cube"], ["English Language", "book"], ["Business", "globe"], ["Biochemistry", "helix"], ["Politics", "globe"]])("%s -> %s", (subject, shape) => {
     expect(shapeForSubject(subject)).toBe(shape);
+  });
+});
+
+describe("which subject gets which card animation", () => {
+  it("every subject the school may add has its own scene", () => {
+    const scenes = ["Computer Science", "Biology", "Chemistry", "Physics", "Mathematics", "English Language", "Economics"].map(sceneForSubject);
+    expect(scenes).toEqual(["bits", "dna", "lattice", "field", "graph", "letters", "market"]);
+    expect(["Business", "Accounting"].map(sceneForSubject)).toEqual(["market", "market"]);
+    expect(sceneForSubject("Geography")).toBe("ripple");
   });
 });
 

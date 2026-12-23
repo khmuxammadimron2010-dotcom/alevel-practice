@@ -1,6 +1,6 @@
 "use client";
 // The living particle cloud: about 1500 dots that fly from one 3D shape to the next (lib/wow/shapes.ts), turn with the
-// mouse, get out of the way of the pointer and burst when clicked. Drawn on a plain <canvas>, no library.
+// mouse, and get out of the way of the pointer. Drawn on a plain <canvas>, no library.
 //
 // Kept cheap on purpose:
 //  - it stops completely while it is off screen or the browser tab is hidden,
@@ -118,7 +118,6 @@ export function ParticleCloud({ shape, className = "wow-cloud", dots = 1500, zoo
       wantY = Math.max(-1, Math.min(1, (mouseX - box.width / 2) / 500)) * 0.9;
       wantX = Math.max(-1, Math.min(1, (mouseY - box.height / 2) / 400)) * 0.5;
     };
-    const onClick = () => kick(7);
 
     let frame = 0;
     let last = 0;
@@ -219,14 +218,12 @@ export function ParticleCloud({ shape, className = "wow-cloud", dots = 1500, zoo
     resizer.observe(canvas);
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("pointermove", onMove, { passive: true });
-    canvas.addEventListener("click", onClick);
     return () => {
       cancelAnimationFrame(frame);
       watcher.disconnect();
       resizer.disconnect();
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("pointermove", onMove);
-      canvas.removeEventListener("click", onClick);
       goTo.current = null;
     };
   }, [dots, zoom]);

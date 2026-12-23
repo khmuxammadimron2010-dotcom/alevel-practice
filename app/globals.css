@@ -914,7 +914,7 @@ form.pub-form p.error::before { content: "!"; flex: none; display: inline-flex; 
 .wow-cloud { display: block; width: 100%; height: 100%; cursor: pointer; animation: fade-in 0.8s ease-out backwards; }
 
 /* log-in / register: the cloud stands on the blue panel, a little wider than the text */
-/* the canvas reaches past its stage (behind the text), so a burst is never cut off by a hard edge */
+/* the canvas reaches past its stage (behind the text), so flying dots are never cut off by a hard edge */
 .pub-hero > .wow-stage-hero { z-index: 0; }
 .wow-stage-hero { --cloud-accent: var(--spark-on-brand); position: relative; height: 20rem; margin: 0 0 0.2rem; color: var(--on-primary); }
 .wow-stage-hero > .wow-cloud { position: absolute; top: -5.4rem; left: -2.2rem; width: calc(100% + 4.4rem); height: calc(100% + 8rem); }
@@ -929,14 +929,13 @@ form.pub-form p.error::before { content: "!"; flex: none; display: inline-flex; 
 }
 
 .wow-stage-dash > .wow-cloud { position: absolute; top: -1.4rem; left: 0; width: 100%; height: calc(100% + 2.8rem); }
-/* room for the burst at the sides, only where the screen has it: on a phone it made the page wider than the screen */
+/* room for flying dots at the sides, only where the screen has it: on a phone it made the page wider than the screen */
 @media (min-width: 1000px) { .wow-stage-dash:not(.wow-stage-subject) > .wow-cloud { left: -2.5rem; width: calc(100% + 5rem); } }
 .stu-hero-text, .stu-hero-stats { position: relative; z-index: 1; }
 
-/* subject cards: lean towards the pointer, a light follows it, the subject's shape appears in the corner */
+/* subject cards: lean towards the pointer, a light follows it, the subject's own scene plays behind the text */
 .wow-card-fx { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .wow-card-fx::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 0.3s; background: radial-gradient(16rem circle at var(--light-x, 50%) var(--light-y, 50%), var(--focus-ring), transparent 70%); }
-.wow-card-cloud { position: absolute; top: -0.6rem; right: -0.6rem; width: 9.5rem; height: 9.5rem; color: var(--chart); --cloud-accent: var(--spark); animation: fade-in 0.4s ease-out backwards; }
 .stu-subject > :not(.wow-card-fx) { position: relative; }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   :root:not([data-motion="reduced"]):not([data-motion="off"]) .stu-subject:hover { transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-6px) scale(1.03); box-shadow: var(--shadow-lg); transition-duration: 0.12s; z-index: 1; }
@@ -946,16 +945,15 @@ form.pub-form p.error::before { content: "!"; flex: none; display: inline-flex; 
 .wow-stage-subject { height: 7.5rem; }
 .stu-subject-head > div:not(.wow-stage) { flex: 0 1 auto; }
 
-/* Computer Science: raining bits */
-.wow-bits { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--chart); --cloud-accent: var(--spark); animation: fade-in 0.3s ease-out backwards; }
+/* the subject's scene (components/wow/SubjectScene.tsx), also behind the topic rows */
+.wow-scene { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--chart); --cloud-accent: var(--spark); animation: fade-in 0.3s ease-out backwards; }
 .stu-topic { position: relative; }
 .stu-topic > :not(.wow-card-fx) { position: relative; }
 
 /* moving between pages (components/wow/PageFx.tsx): sparks from the link, the new page opens in a circle from there */
-.wow-page-fx { position: fixed; inset: 0; z-index: 70; width: 100%; height: 100%; pointer-events: none; color: var(--chart); --cloud-accent: var(--spark); }
-@keyframes page-open { from { clip-path: circle(0 at var(--enter-x, 50%) var(--enter-y, 50vh)); } to { clip-path: circle(150vmax at var(--enter-x, 50%) var(--enter-y, 50vh)); } }
+@keyframes page-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: no-preference) {
-  .wow-enter { animation: page-open 0.75s cubic-bezier(0.5, 0, 0.3, 1) backwards; }
+  .wow-enter { animation: page-wipe 0.6s cubic-bezier(0.65, 0, 0.2, 1) backwards; }
 }
 
 /* right after logging in (components/wow/Welcome.tsx): the name rises over a thin line, then the curtain slides up */
@@ -991,7 +989,7 @@ form.pub-form p.error::before { content: "!"; flex: none; display: inline-flex; 
   .wow-ring-number { font-size: 1.6rem; }
   .wow-score .big-score { font-size: 2rem; }
 }
-@media print { .wow-stage, .wow-welcome, .wow-page-fx, .wow-confetti, .wow-card-fx { display: none; } }
+@media print { .wow-stage, .wow-welcome, .wow-confetti, .wow-card-fx { display: none; } }
 /* ===== WOW:END ===== */
 
 

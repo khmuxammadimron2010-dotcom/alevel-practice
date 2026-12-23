@@ -6,7 +6,7 @@ import { startTestAction } from "@/app/actions/attempts";
 import { SubjectTile } from "@/components/SubjectTile";
 import { CardFx } from "@/components/wow/CardFx";
 import { ShapeStage } from "@/components/wow/ShapeStage";
-import { shapeForSubject } from "@/lib/wow/shapes";
+import { sceneForSubject, shapeForSubject } from "@/lib/wow/shapes";
 import { paperOf, parsePaperFilter, sortTopics } from "@/lib/student/topic-order";
 
 // Student: the topics of one subject, how many questions each has, and a Start button.
@@ -72,8 +72,8 @@ export default async function SubjectPage({
                 const initial = t.asCount > 0 && t.a2Count > 0 ? "both" : t.asCount > 0 ? "AS" : "A2";
                 return (
                   <li key={t.id} className="stu-topic">
-                    {/* Computer Science: bits rain through the row under the mouse */}
-                    {shapeForSubject(subject.name) === "cube" && <CardFx shape="cube" />}
+                    {/* the subject's own scene plays behind the row under the mouse */}
+                    <CardFx scene={sceneForSubject(subject.name)} />
                     <div className="stu-topic-info">
                       <span className="stu-topic-name">{t.name}</span>
                       <span className="stu-chips">
