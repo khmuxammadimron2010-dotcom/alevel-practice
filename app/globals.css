@@ -958,11 +958,17 @@ form.pub-form p.error::before { content: "!"; flex: none; display: inline-flex; 
   .wow-enter { animation: page-open 0.75s cubic-bezier(0.5, 0, 0.3, 1) backwards; }
 }
 
-/* right after logging in: the flight through the stars (components/wow/Welcome.tsx) */
-.wow-welcome { position: fixed; inset: 0; z-index: 80; overflow: hidden; cursor: pointer; color: var(--on-primary); --cloud-accent: var(--spark-on-brand); background: linear-gradient(155deg, var(--primary) 0%, var(--primary-hover) 100%); opacity: 1; transition: opacity 0.55s ease-in; }
-.wow-welcome.is-leaving { opacity: 0; pointer-events: none; }
-.wow-welcome-stars { position: absolute; inset: 0; width: 100%; height: 100%; }
-.wow-welcome-line { position: absolute; left: 0; right: 0; top: 26%; margin: 0; text-align: center; font-size: 1.5rem; font-weight: 700; animation: page-in 0.7s 1.1s var(--ease) backwards; }
+/* right after logging in (components/wow/Welcome.tsx): the name rises over a thin line, then the curtain slides up */
+@keyframes curtain-up { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
+@keyframes name-rise { from { transform: translateY(105%); } to { transform: none; } }
+@keyframes rule-draw { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes text-lift { from { transform: none; } to { transform: translateY(-9vh); } }
+.wow-welcome { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 1.5rem; cursor: pointer; color: var(--on-primary); background: var(--violet-950); animation: curtain-up 0.7s 1.15s cubic-bezier(0.76, 0, 0.24, 1) both; }
+.wow-welcome-text { max-width: 100%; animation: text-lift 0.7s 1.15s cubic-bezier(0.76, 0, 0.24, 1) both; }
+.wow-welcome-line { margin: 0 0 0.25rem; font-size: 1.1rem; font-weight: 500; animation: fade-in 0.5s 0.15s ease-out backwards; }
+.wow-welcome-name { margin: 0; overflow: hidden; font-size: clamp(3rem, 10vw, 7rem); font-weight: 700; line-height: 1.2; letter-spacing: -0.035em; white-space: nowrap; text-overflow: ellipsis; }
+.wow-welcome-name > span { display: inline-block; animation: name-rise 0.75s 0.1s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.wow-welcome-rule { display: block; height: 2px; margin-top: 0.6rem; background: currentColor; transform-origin: left; animation: rule-draw 0.9s 0.1s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 
 /* results: the ring, the number, the celebration */
 @keyframes ring-fill { from { stroke-dashoffset: 1; } }

@@ -1,15 +1,15 @@
 "use client";
 // Put inside a subject card: while a mouse is over the card, it leans towards the pointer, a soft light follows, and the
 // subject's own shape (DNA for Biology...) flies together in the corner. Nothing happens on a touch screen or with
-// reduced motion, and nothing is drawn until the card is pointed at. Computer Science (the cube) also gets raining bits;
-// `bitsOnly` is for its topic rows, which are too low for a shape.
+// reduced motion, and nothing is drawn until the card is pointed at. Computer Science gets raining bits INSTEAD of its shape
+// (the owner did not like the cube on the card).
 import { useEffect, useRef, useState } from "react";
 import type { ShapeName } from "@/lib/wow/shapes";
 import { BitRain } from "./BitRain";
 import { ParticleCloud } from "./ParticleCloud";
 import { wowAllowed } from "./motion";
 
-export function CardFx({ shape, bitsOnly = false }: { shape: ShapeName; bitsOnly?: boolean }) {
+export function CardFx({ shape }: { shape: ShapeName }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [on, setOn] = useState(false);
 
@@ -45,8 +45,7 @@ export function CardFx({ shape, bitsOnly = false }: { shape: ShapeName; bitsOnly
 
   return (
     <span ref={ref} className="wow-card-fx" data-bits={shape === "cube" ? "" : undefined} aria-hidden="true">
-      {on && shape === "cube" && <BitRain />}
-      {on && !bitsOnly && <ParticleCloud shape={shape} className="wow-card-cloud" dots={520} />}
+      {on && (shape === "cube" ? <BitRain /> : <ParticleCloud shape={shape} className="wow-card-cloud" dots={520} />)}
     </span>
   );
 }

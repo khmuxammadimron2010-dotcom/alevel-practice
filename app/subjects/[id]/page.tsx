@@ -73,7 +73,7 @@ export default async function SubjectPage({
                 return (
                   <li key={t.id} className="stu-topic">
                     {/* Computer Science: bits rain through the row under the mouse */}
-                    {shapeForSubject(subject.name) === "cube" && <CardFx shape="cube" bitsOnly />}
+                    {shapeForSubject(subject.name) === "cube" && <CardFx shape="cube" />}
                     <div className="stu-topic-info">
                       <span className="stu-topic-name">{t.name}</span>
                       <span className="stu-chips">
