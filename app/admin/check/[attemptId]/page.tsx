@@ -5,6 +5,7 @@ import { getCheckAccess, parseCheckId, suggestMark } from "@/lib/admin/checking"
 import { blankEntryIsRight, getAttemptForReview, MAX_FEEDBACK_CHARS, type ReviewAnswer } from "@/lib/admin/review";
 import { isAnswered, letterOf } from "@/lib/question-answer";
 import { formatDateTime } from "@/lib/format";
+import { QuestionText } from "@/components/QuestionText";
 import { Scheme, StructuredAnswer, teacherQuestionText, WrittenAnswer } from "../../AnswerView";
 import { AiSuggest } from "./AiSuggest";
 import { openRouterConfigured } from "@/lib/admin/ai-suggest";
@@ -99,11 +100,11 @@ export default async function CheckTestPage({ params }: { params: Promise<{ atte
                 <strong>Question {i + 1}</strong>
                 <span className="muted">{a.maxMarks} mark{a.maxMarks === 1 ? "" : "s"}</span>
               </div>
-              <p className="q-text">{teacherQuestionText(a)}</p>
               {a.imageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={a.imageUrl} alt="Picture for this question" className="q-image" loading="lazy" />
               )}
+              <QuestionText text={teacherQuestionText(a)} />
 
               <p><span className="muted">Student&apos;s answer:</span></p>
               <Answer a={a} />

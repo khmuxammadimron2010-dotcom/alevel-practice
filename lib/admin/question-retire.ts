@@ -26,7 +26,7 @@ export type RetireCandidate = {
   type: string;
   text: string;
   maxMarks: number;
-  hasImage: boolean; // image_url is set
+  hasImage: boolean; // the whole question is a picture (a text version with a diagram on top does not count)
 };
 
 export type Replaceable = { replaceable: number; partial: number; unmatched: number; ids: number[] };
@@ -71,13 +71,26 @@ const MAX_ID = 2_147_483_647; // the largest Postgres integer
 const isId = (n: number) => Number.isInteger(n) && n >= 1 && n <= MAX_ID;
 
 
-/** Retire or restore ONE question. False = there is no such question, or it already was that way. */
+/**
+ * Retire or restore ONE question. False = there is no such question, or it already was that way.
+ * A picture question and its text version (questions.text_version_of) are never both in use: restoring one retires the other.
+ */
 export async function setQuestionRetired(adminId: number, questionId: number, retired: boolean): Promise<boolean> {
   if (!isId(questionId)) return false;
-  const changed = retired
-    ? await query("UPDATE questions SET retired_at = now(), retired_by = $2 WHERE id = $1 AND retired_at IS NULL RETURNING id", [questionId, adminId])
-    : await query("UPDATE questions SET retired_at = NULL, retired_by = NULL WHERE id = $1 AND retired_at IS NOT NULL RETURNING id", [questionId]);
-  return changed.length > 0;
+  if (retired) {
+    const changed = await query("UPDATE questions SET retired_at = now(), retired_by = $2 WHERE id = $1 AND retired_at IS NULL RETURNING id", [questionId, adminId]);
+    return changed.length > 0;
+  }
+  return withTransaction(async (client: PoolClient) => {
+    const restored = await client.query("UPDATE questions SET retired_at = NULL, retired_by = NULL WHERE id = $1 AND retired_at IS NOT NULL RETURNING id", [questionId]);
+    if (restored.rows.length === 0) return false;
+    await client.query(
+      `UPDATE questions SET retired_at = now(), retired_by = $2
+        WHERE retired_at IS NULL AND (text_version_of = $1 OR id = (SELECT text_version_of FROM questions WHERE id = $1))`,
+      [questionId, adminId],
+    );
+    return true;
+  });
 }
 
 /** Which picture questions of a subject could be retired because text versions replace them. Changes nothing. */
@@ -86,7 +99,7 @@ export async function findReplaceable(subjectId: number): Promise<Replaceable> {
   // The non-retired questions of the subject, in the shape the rule wants.
   return classifyReplaceable(
     await query<RetireCandidate>(
-      `SELECT q.id, q.topic_id AS "topicId", q.level, q.type, q.text, q.max_marks AS "maxMarks", (q.image_url IS NOT NULL) AS "hasImage"
+      `SELECT q.id, q.topic_id AS "topicId", q.level, q.type, q.text, q.max_marks AS "maxMarks", (q.image_url IS NOT NULL AND q.text_version_of IS NULL) AS "hasImage"
          FROM questions q
          JOIN topics t ON t.id = q.topic_id
         WHERE t.subject_id = $1 AND q.retired_at IS NULL
@@ -111,7 +124,7 @@ export async function retireReplaced(
     if (isId(subjectId)) {
       // FOR UPDATE OF q: nobody can edit or retire these questions between the count and the change.
       const rows = await client.query<RetireCandidate>(
-        `SELECT q.id, q.topic_id AS "topicId", q.level, q.type, q.text, q.max_marks AS "maxMarks", (q.image_url IS NOT NULL) AS "hasImage"
+        `SELECT q.id, q.topic_id AS "topicId", q.level, q.type, q.text, q.max_marks AS "maxMarks", (q.image_url IS NOT NULL AND q.text_version_of IS NULL) AS "hasImage"
            FROM questions q
            JOIN topics t ON t.id = q.topic_id
           WHERE t.subject_id = $1 AND q.retired_at IS NULL
@@ -131,12 +144,12 @@ export async function retireReplaced(
   });
 }
 
-/** How many questions of a subject are retired. */
+/** How many questions of a subject are retired and can be restored. (A retired TEXT version does not count: its picture question is in use.) */
 export async function countRetired(subjectId: number): Promise<number> {
   if (!isId(subjectId)) return 0;
   const [{ n }] = await query<{ n: number }>(
     `SELECT count(*)::int AS n FROM questions q JOIN topics t ON t.id = q.topic_id
-      WHERE t.subject_id = $1 AND q.retired_at IS NOT NULL`,
+      WHERE t.subject_id = $1 AND q.retired_at IS NOT NULL AND q.text_version_of IS NULL`,
     [subjectId],
   );
   return n;
@@ -144,16 +157,22 @@ export async function countRetired(subjectId: number): Promise<number> {
 
 /**
  * Restore EVERY retired question of a subject. Returns how many were restored.
- * (`adminId` is not stored: restoring clears retired_by. It is here so all the retire functions are called the same way.)
+ * Picture questions that were replaced by a text version are swapped back: the text version is retired in the same step.
  */
 export async function restoreRetired(adminId: number, subjectId: number): Promise<number> {
   if (!isId(subjectId)) return 0;
-  const restored = await query(
-    `UPDATE questions q SET retired_at = NULL, retired_by = NULL
-       FROM topics t
-      WHERE t.id = q.topic_id AND t.subject_id = $1 AND q.retired_at IS NOT NULL
-      RETURNING q.id`,
-    [subjectId],
-  );
-  return restored.length;
+  return withTransaction(async (client: PoolClient) => {
+    const restored = await client.query<{ id: number }>(
+      `UPDATE questions q SET retired_at = NULL, retired_by = NULL
+         FROM topics t
+        WHERE t.id = q.topic_id AND t.subject_id = $1 AND q.retired_at IS NOT NULL AND q.text_version_of IS NULL
+        RETURNING q.id`,
+      [subjectId],
+    );
+    await client.query("UPDATE questions SET retired_at = now(), retired_by = $2 WHERE retired_at IS NULL AND text_version_of = ANY($1::int[])", [
+      restored.rows.map((r) => r.id),
+      adminId,
+    ]);
+    return restored.rows.length;
+  });
 }

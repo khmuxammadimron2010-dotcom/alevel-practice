@@ -385,6 +385,13 @@ code { background: var(--surface-tint); border: 1px solid var(--border); border-
 .question { margin-top: 1rem; }
 .q-head { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
 .q-text, .your-answer, .feedback { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Question wording with a table in it (components/QuestionText.tsx). A wide table scrolls inside its own box, never the page. */
+.q-text > p, .qt-part-text > p { margin: 0 0 0.6rem; white-space: pre-wrap; }
+.q-table-wrap { overflow-x: auto; margin: 0 0 0.9rem; }
+.q-table { border-collapse: collapse; white-space: pre-wrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.q-table th, .q-table td { min-width: 3rem; height: 2.3rem; padding: 0.35rem 0.75rem; text-align: left; vertical-align: top; border: 1px solid var(--border-strong); }
+.q-table th { background: var(--surface-tint); color: var(--ink); font-weight: 700; }
+.q-table td { background: var(--surface); color: var(--text); }
 /* Past-paper pictures (question pictures and mark-scheme pictures) are drawn on white. They keep a white
    rounded frame in BOTH themes and are never inverted or filtered, so diagrams and tables stay correct. */
 .q-image { max-width: 100%; height: auto; border-radius: var(--radius-sm); margin: 0.5rem 0; background: var(--picture-frame); border: 1px solid var(--border-strong); padding: 0.4rem; }
@@ -1251,6 +1258,7 @@ input.qt-blank:focus-visible { outline: 2px solid var(--focus-outline); outline-
 .qt-part:last-child { padding-bottom: 0.2rem; }
 .qt-part-label { display: inline-block; margin-right: 0.45rem; font-weight: 800; color: var(--heading); font-variant-numeric: tabular-nums; }
 .qt-part-text { display: inline; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+div.qt-part-text { display: block; } /* a part with a table: the label sits on the first line, the table underneath */
 /* [n] sits at the right edge of the line, like the marks on a printed paper */
 .qt-part-marks { float: right; margin: 0 0 0 0.75rem; font-weight: 700; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 

@@ -99,7 +99,7 @@ export function buildContent(job: MarkingJob): Anthropic.Beta.BetaContentBlockPa
   ];
   if (job.questionImage) {
     content.push(png(job.questionImage));
-    content.push({ type: "text", text: "(The picture above is the question exactly as it was printed in the exam paper.)" });
+    content.push({ type: "text", text: "(The picture above belongs to the question: either the whole question as it was printed in the exam paper, or a diagram it uses.)" });
   }
   if (job.schemePoints && job.schemePoints.length > 0) {
     content.push({

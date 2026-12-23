@@ -139,7 +139,7 @@ describe("what is sent to Claude", () => {
     expect(textOf(blocks)).toEqual([
       "QUESTION (worth 3 marks):\nDefine velocity.",
       "[image]",
-      "(The picture above is the question exactly as it was printed in the exam paper.)",
+      "(The picture above belongs to the question: either the whole question as it was printed in the exam paper, or a diagram it uses.)",
       "OFFICIAL MARK SCHEME (a picture; the only thing that may earn marks):",
       "[image]",
       expect.stringContaining("<student_answer>"),

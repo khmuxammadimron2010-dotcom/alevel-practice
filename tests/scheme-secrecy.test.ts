@@ -325,6 +325,7 @@ describe("teacher accounts and Google sign-in: the scheme still never reaches st
       "app/actions/classes.ts", "app/actions/subjects.ts", "app/actions/students.ts", "app/actions/teachers.ts", "app/actions/topical.ts", "app/actions/question-owners.ts", "app/actions/question-retire.ts",
       "app/admin/subjects/page.tsx", "app/admin/teachers/page.tsx", "app/admin/questions/import-pack/page.tsx", "app/admin/questions/import-pack/upload/route.ts",
       "app/admin/questions/import-picture-mcq/page.tsx", "app/admin/questions/import-picture-mcq/upload/route.ts",
+      "app/admin/questions/text-versions/page.tsx", "app/admin/questions/text-versions/upload/route.ts",
       "app/actions/personalize.ts", "app/admin/personalize/page.tsx", "app/admin/personalize/upload/route.ts", "app/actions/avatars.ts",
     ];
     for (const f of adminOnly) {

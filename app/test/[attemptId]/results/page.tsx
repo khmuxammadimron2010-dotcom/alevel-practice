@@ -4,6 +4,7 @@ import { requireStudent } from "@/lib/auth";
 import { getResultsForUser, type ResultRow } from "@/lib/student/attempts";
 import { describeFillAnswer, describeMatchAnswer, isAnswered, splitBlankText } from "@/lib/question-answer";
 import { teachersMarkEverything } from "@/lib/teacher-checking";
+import { QuestionText } from "@/components/QuestionText";
 import { ScoreReveal } from "@/components/wow/ScoreReveal";
 import { ResultsPoller } from "./ResultsPoller";
 
@@ -97,11 +98,11 @@ export default async function ResultsPage({ params }: { params: Promise<{ attemp
             <strong>Question {i + 1}</strong>
             <span className="muted">{r.maxMarks} mark{r.maxMarks === 1 ? "" : "s"}</span>
           </div>
-          <p className="q-text">{questionText(r)}</p>
           {r.imageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={r.imageUrl} alt="Picture for this question" className="q-image" loading="lazy" />
           )}
+          <QuestionText text={questionText(r)} />
           <p><span className="muted">Your answer:</span></p>
           {r.type === "fill_blank" || r.type === "match" ? (
             entryLines(r).length === 0 ? (

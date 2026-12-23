@@ -21,6 +21,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { finishAttemptAction, saveAnswerAction, sendAnswerAction } from "@/app/actions/attempts";
+import { QuestionText } from "@/components/QuestionText";
 import type { TestQuestion } from "@/lib/student/attempts";
 import {
   MAX_BLANK_CHARS,
@@ -430,9 +431,9 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
             </p>
           ) : parts ? (
             // Only the context above the parts (the parts follow, each with its own box; the "start each answer with its label" line is not needed).
-            parts.layout.intro !== "" && <p className="q-text">{parts.layout.intro}</p>
+            parts.layout.intro !== "" && <QuestionText text={parts.layout.intro} />
           ) : (
-            <p className="q-text">{q.text}</p>
+            <QuestionText text={q.text} />
           )}
 
           {q.type === "mcq" && (
@@ -544,7 +545,7 @@ export function TestForm({ attemptId, questions, teacherChecks = false }: { atte
               {parts.layout.items.map((item, k) => (
                 <div className="qt-part" key={k}>
                   <span className="qt-part-label">{item.label}</span>
-                  {item.text !== "" && <span className="qt-part-text">{item.text}</span>}
+                  {item.text !== "" && <QuestionText text={item.text} className="qt-part-text" inline />}
                   {item.kind === "part" && (
                     <>
                       <span className="qt-part-marks">

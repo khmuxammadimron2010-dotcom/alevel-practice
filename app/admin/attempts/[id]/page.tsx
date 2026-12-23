@@ -8,6 +8,7 @@ import { blankEntryIsRight, getAttemptForReview, type ReviewAnswer } from "@/lib
 import { formatDateTime } from "@/lib/format";
 import { teachersMarkEverything } from "@/lib/teacher-checking";
 import { getCheckAccess } from "@/lib/admin/checking";
+import { QuestionText } from "@/components/QuestionText";
 import { Scheme, StructuredAnswer, teacherQuestionText } from "../../AnswerView";
 import { KeepAiButton, OverrideForm } from "./OverrideForm";
 
@@ -81,11 +82,11 @@ export default async function AttemptReviewPage({ params }: { params: Promise<{ 
             <strong>Question {i + 1}</strong>
             <span className="muted">{a.maxMarks} mark{a.maxMarks === 1 ? "" : "s"}</span>
           </div>
-          <p className="q-text">{teacherQuestionText(a)}</p>
           {a.imageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={a.imageUrl} alt="Picture for this question" className="q-image" loading="lazy" />
           )}
+          <QuestionText text={teacherQuestionText(a)} />
 
           <p><span className="muted">Student&apos;s answer:</span></p>
           {a.type === "fill_blank" || a.type === "match" ? (

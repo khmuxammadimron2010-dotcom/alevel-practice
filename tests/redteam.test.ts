@@ -204,7 +204,7 @@ describe("D. redirects and request methods (SAFE: static checks of the source)",
     expect(bad).toEqual([]);
   });
 
-  it("the only routes that CHANGE anything on POST are the three admin uploads (Hakimov checked before the body is read) and the person's own picture upload (session user checked first)", () => {
+  it("the only routes that CHANGE anything on POST are the admin uploads (Hakimov checked before the body is read) and the person's own picture upload (session user checked first)", () => {
     const routes = walk(path.join(ROOT, "app"), (f) => f.endsWith(`${path.sep}route.ts`));
     expect(routes.length).toBeGreaterThanOrEqual(6);
     const methods = Object.fromEntries(routes.map((f) => [rel(f), [...fs.readFileSync(f, "utf8").matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => m[1]).sort()]));
@@ -214,6 +214,7 @@ describe("D. redirects and request methods (SAFE: static checks of the source)",
       [rel(path.join(ROOT, "app/admin/personalize/upload/route.ts")), ["GET", "POST"]],
       [rel(path.join(ROOT, "app/admin/questions/import-pack/upload/route.ts")), ["GET", "POST"]],
       [rel(path.join(ROOT, "app/admin/questions/import-picture-mcq/upload/route.ts")), ["GET", "POST"]],
+      [rel(path.join(ROOT, "app/admin/questions/text-versions/upload/route.ts")), ["GET", "POST"]],
       [rel(path.join(ROOT, "app/api/presence/route.ts")), ["POST"]],
       [rel(path.join(ROOT, "app/profile/avatar/route.ts")), ["GET", "POST"]],
     ]);
@@ -231,6 +232,8 @@ describe("D. redirects and request methods (SAFE: static checks of the source)",
     const upload = fs.readFileSync(path.join(ROOT, "app/admin/questions/import-pack/upload/route.ts"), "utf8");
     expect(upload.indexOf("await requireAdmin()")).toBeGreaterThan(-1);
     expect(upload.indexOf("await requireAdmin()")).toBeLessThan(upload.indexOf("request.formData()"));
+    const textVersions = fs.readFileSync(path.join(ROOT, "app/admin/questions/text-versions/upload/route.ts"), "utf8");
+    expect(textVersions).toMatch(/POST\(request: Request\): Promise<Response> \{\s*const admin = await requireAdmin\(\)/);
     // the picture multiple-choice importer (it holds the answer key): Hakimov first, then the same-origin check, before the body is read
     const pictureMcq = fs.readFileSync(path.join(ROOT, "app/admin/questions/import-picture-mcq/upload/route.ts"), "utf8");
     expect(pictureMcq.indexOf("await requireAdmin()")).toBeGreaterThan(-1);

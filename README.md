@@ -496,6 +496,17 @@ The past-paper questions that were imported as pictures can be replaced by typed
 
 **To undo it.** One question: press **Restore** on its row. All of a subject: in the same box press **Restore all** next to the subject and confirm. Restored questions are in use again straight away.
 
+## Turn the Computer Science picture questions into text (text pack)
+
+Easier than the CSV way above, and it keeps the diagrams. You need the text pack file (`cs-paper1-text-pack.json`). It holds the marking scheme, so never share it with students or put it on GitHub.
+
+1. Sign in as the Hakimov: **Questions** -> **Turn picture questions into text**.
+2. Choose **Computer Science** and the file, press **Check**. Nothing changes yet: it says how many questions become text, and which ones stay as pictures and why.
+3. Press **Yes, change N questions to text**. New tests use the text versions; the picture questions are retired, not deleted.
+4. **To go back:** **Questions** -> box **Replace picture questions with text versions** -> **Restore all**. The pictures return and the text versions are retired.
+
+A mistake in one question: open it in **Questions** and edit it. (Uploading a pack again after "Restore all" writes the pack's wording over such edits.)
+
 ## Picture multiple-choice questions (Biology 9700 Paper 1, Windows)
 
 Cambridge topical PDFs whose question pages are pictures can become **picture multiple choice** questions: the student sees the
