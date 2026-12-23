@@ -11,11 +11,15 @@ import { startTestAction } from "@/app/actions/attempts";
 import { ProgressChart } from "@/components/ProgressChart";
 import { logoutEverywhereAction } from "@/app/actions/auth";
 import { SubjectTile } from "@/components/SubjectTile";
+import { CardFx } from "@/components/wow/CardFx";
+import { CountUp } from "@/components/wow/CountUp";
+import { ShapeStage } from "@/components/wow/ShapeStage";
+import { shapeForSubject, SHOWCASE } from "@/lib/wow/shapes";
 
 export const metadata = { title: "My tests" };
 
 // Student home: continue an unfinished test, pick a subject to practise, see my progress.
-// Three small indexed queries, run in parallel (one wave). No client JavaScript on this page.
+// Three small indexed queries, run in parallel (one wave). The only client JavaScript is decoration (components/wow).
 export default async function DashboardPage() {
   const user = await requireStudent();
   const [subjects, unfinished, { progress, weakTopics }, settings] = await Promise.all([
@@ -27,6 +31,9 @@ export default async function DashboardPage() {
 
   // When teachers check the tests, only a CHECKED test has a score, so the wording says so.
   const teacherChecks = teachersMarkEverything();
+
+  // The cloud in the greeting shows the shapes of the subjects the school really has (each shape once).
+  const shapes = subjects.length > 0 ? [...new Set(subjects.map((s) => shapeForSubject(s.name)))] : SHOWCASE;
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -44,10 +51,11 @@ export default async function DashboardPage() {
           </h1>
           {user.className && <p className="muted stu-class">Class: {user.className}</p>}
         </div>
+        <ShapeStage shapes={shapes} dots={1100} zoom={0.84} className="wow-stage wow-stage-dash" />
         <dl className="stu-hero-stats">
-          <div><dt>{teacherChecks ? "Tests marked" : "Tests finished"}</dt><dd>{progress.points.length}</dd></div>
-          <div><dt>Unfinished</dt><dd>{unfinished.length}</dd></div>
-          <div><dt>Subjects</dt><dd>{subjects.length}</dd></div>
+          <div><dt>{teacherChecks ? "Tests marked" : "Tests finished"}</dt><dd><CountUp value={progress.points.length} /></dd></div>
+          <div><dt>Unfinished</dt><dd><CountUp value={unfinished.length} /></dd></div>
+          <div><dt>Subjects</dt><dd><CountUp value={subjects.length} /></dd></div>
         </dl>
       </header>
 
@@ -140,6 +148,7 @@ export default async function DashboardPage() {
             <div className="stu-subjects">
               {subjects.map((s) => (
                 <Link key={s.id} href={`/subjects/${s.id}`} className="stu-subject">
+                  <CardFx shape={shapeForSubject(s.name)} />
                   <SubjectTile name={s.name} />
                   <span className="stu-subject-name">{s.name}</span>
                   <span className="stu-chips">

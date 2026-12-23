@@ -108,8 +108,8 @@ describe("two palettes: every colour is a variable, defined in the light or the 
     const used = new Set([...withoutComments.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]));
     expect(used.size).toBeGreaterThan(30);
     // --wave-x / --wave-y / --wave-r are set by components/ThemeToggle.tsx at the moment of the theme change (the CSS has
-    // fallbacks), so they are the only variables that are not defined in the stylesheet itself
-    const setByTheJavaScript = new Set(["--wave-x", "--wave-y", "--wave-r"]);
+    // fallbacks); --tilt-* / --light-* by components/wow/CardFx.tsx (also with fallbacks); --cloud-accent is set per stage in the CSS
+    const setByTheJavaScript = new Set(["--wave-x", "--wave-y", "--wave-r", "--tilt-x", "--tilt-y", "--light-x", "--light-y", "--cloud-accent"]);
     expect([...used].filter((name) => !light.has(name) && !setByTheJavaScript.has(name))).toEqual([]);
   });
 
@@ -381,11 +381,24 @@ describe("animations: CSS only, cheap, optional, and the same in both themes", (
     expect(withoutComments).toMatch(/@media\s*\(hover:\s*hover\)\s*\{[\s\S]*?\.card:hover/);
   });
 
-  it("no JavaScript is used for decoration: the stylesheet is the only place animation is defined", () => {
+  it("JavaScript animation lives ONLY in components/wow (the owner asked for the big show); everywhere else it is CSS", () => {
     const files = [...filesUnder("app", /\.tsx?$/), ...filesUnder("components", /\.tsx?$/)];
-    // no exceptions: no canvas, no requestAnimationFrame, no Web Animations, no observers
-    const offenders = files.filter((f) => /\.animate\(|IntersectionObserver|animation-play-state|requestAnimationFrame/.test(read(f)));
-    expect(offenders).toEqual([]);
+    const animated = files.filter((f) => /\.animate\(|IntersectionObserver|animation-play-state|requestAnimationFrame|<canvas/.test(read(f)));
+    expect(animated.filter((f) => !f.startsWith("components/wow/"))).toEqual([]);
+    expect(animated.length).toBeGreaterThan(0);
+  });
+
+  it("the big show respects reduced motion: whatever shows a cloud or confetti asks first, and nobody else may show them", () => {
+    expect(read("components/wow/motion.ts")).toMatch(/prefers-reduced-motion: reduce/);
+    expect(read("components/wow/motion.ts")).toMatch(/"reduced"[\s\S]*"off"/);
+    const files = [...filesUnder("app", /\.tsx?$/), ...filesUnder("components", /\.tsx?$/)];
+    const users = files.filter((f) => /from "[^"]*\/(ParticleCloud|Confetti)"/.test(read(f)));
+    expect(users.sort()).toEqual(["components/wow/CardFx.tsx", "components/wow/ScoreReveal.tsx", "components/wow/ShapeStage.tsx"]);
+    for (const f of [...users, "components/wow/CountUp.tsx"]) expect(read(f), f).toMatch(/useWow\(\)|wowAllowed\(\)/);
+  });
+
+  it("the test-taking page stays calm: none of the show is used there", () => {
+    for (const f of filesUnder("app/test/[attemptId]", /\.tsx$/).filter((f) => !f.includes("/results/"))) expect(read(f), f).not.toMatch(/components\/wow/);
   });
 });
 

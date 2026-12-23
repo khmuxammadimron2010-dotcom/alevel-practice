@@ -1,9 +1,11 @@
 import { teachersMarkEverything } from "@/lib/teacher-checking";
+import { ShapeStage } from "@/components/wow/ShapeStage";
+import { SHOWCASE } from "@/lib/wow/shapes";
 
 // Decoration for the public pages (log in, register, waiting for approval, change password).
 // Styling only: small inline SVG pictures. They hold no colours of their own: every shape has a CSS class
 // (pub-ill-*, pub-icon-*) or uses currentColor, and the colours come from the theme variables in app/globals.css,
-// so they follow the light and the dark theme. No JavaScript, no images to download.
+// so they follow the light and the dark theme. No images to download. (The moving cloud is components/wow.)
 
 /** The friendly study picture on the violet side of the log-in and register pages: a stack of books, a graduation cap, a pencil. */
 export function StudyIllustration() {
@@ -103,7 +105,10 @@ export function PublicHero({ eyebrow, title, text }: { eyebrow: string; title: s
       <p className="pub-eyebrow">{eyebrow}</p>
       <p className="pub-hero-title">{title}</p>
       <p className="pub-hero-text">{text}</p>
-      <StudyIllustration />
+      {/* The particle cloud; the drawn picture is what people see when animation is off. */}
+      <ShapeStage shapes={SHOWCASE} captions zoom={0.66} className="wow-stage wow-stage-hero">
+        <StudyIllustration />
+      </ShapeStage>
       <ul className="pub-points">
         {(teachersMarkEverything() ? TEACHER_POINTS : AUTO_POINTS).map((p) => (
           <li key={p.icon}>

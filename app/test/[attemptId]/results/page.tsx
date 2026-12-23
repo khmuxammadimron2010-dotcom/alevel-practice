@@ -4,6 +4,7 @@ import { requireStudent } from "@/lib/auth";
 import { getResultsForUser, type ResultRow } from "@/lib/student/attempts";
 import { describeFillAnswer, describeMatchAnswer, isAnswered, splitBlankText } from "@/lib/question-answer";
 import { teachersMarkEverything } from "@/lib/teacher-checking";
+import { ScoreReveal } from "@/components/wow/ScoreReveal";
 import { ResultsPoller } from "./ResultsPoller";
 
 // Student: the marks of one finished test. When teachers check the tests, the page shows the student's own answers and
@@ -65,10 +66,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ attemp
         {done && attempt.totalMark !== null && attempt.maxTotal ? (
           <>
             <h2>Your score</h2>
-            <p className="big-score">
-              {attempt.totalMark} / {attempt.maxTotal}{" "}
-              <span className="muted">({Math.round((100 * attempt.totalMark) / attempt.maxTotal)}%)</span>
-            </p>
+            <ScoreReveal attemptId={attempt.id} mark={attempt.totalMark} max={attempt.maxTotal} />
           </>
         ) : teacherChecks ? (
           <>
