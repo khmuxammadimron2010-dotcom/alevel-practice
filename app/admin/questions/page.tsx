@@ -71,6 +71,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
         <Link href="/admin/questions/upload" className="btn">Upload CSV</Link>
         {isAdmin && <Link href="/admin/questions/import-pack" className="btn btn-ghost">Import topical pack (pictures)</Link>}
         {isAdmin && <Link href="/admin/questions/text-versions" className="btn btn-ghost">Turn picture questions into text</Link>}
+        {isAdmin && <Link href="/admin/questions/photos" className="btn btn-ghost">What is still a photo</Link>}
         {isAdmin && <Link href="/admin/questions/import-picture-mcq" className="btn btn-ghost">Import picture multiple choice</Link>}
         <Link href="/admin/questions/new" className="btn btn-ghost">Add one question</Link>
         {isAdmin && <Link href="/admin/subjects" className="btn btn-ghost">Subjects</Link>}
