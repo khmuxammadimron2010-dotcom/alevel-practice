@@ -46,21 +46,23 @@ export function parseJsonReply(text: string): unknown {
 export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /** One question to the model. Returns its text and the tokens used; an HTTP error is thrown with its `status`. */
-export async function askOpenRouter(opts: { apiKey: string; model: string; fetchImpl?: FetchLike; messages: unknown[]; maxTokens: number; timeoutMs: number; title: string }) {
+export async function askOpenRouter(opts: { apiKey: string; model: string; fetchImpl?: FetchLike; messages: unknown[]; maxTokens: number; timeoutMs: number; title: string; effort?: "low" }) {
   const doFetch: FetchLike = opts.fetchImpl ?? ((url, init) => fetch(url, init));
   const res = await doFetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json", "X-Title": opts.title },
-    body: JSON.stringify({ model: opts.model, messages: opts.messages, response_format: { type: "json_object" }, max_tokens: opts.maxTokens, provider: { data_collection: "deny" } }),
+    body: JSON.stringify({ model: opts.model, messages: opts.messages, response_format: { type: "json_object" }, max_tokens: opts.maxTokens, ...(opts.effort && { reasoning: { effort: opts.effort } }), provider: { data_collection: "deny" } }),
     signal: AbortSignal.timeout(opts.timeoutMs),
   });
   const answer: unknown = await res.json().catch(() => null);
   // OpenRouter says why in error.message; it sometimes does so inside a normal (200) answer.
-  const problem = (answer as { error?: { code?: unknown; message?: unknown } } | null)?.error;
+  const problem = (answer as { error?: { code?: unknown; message?: unknown; metadata?: unknown } } | null)?.error;
   if (!res.ok || problem) {
     const status = res.ok && typeof problem?.code === "number" ? problem.code : res.status;
     const reason = typeof problem?.message === "string" ? problem.message.replace(/\s+/g, " ").slice(0, 300) : "";
-    throw Object.assign(new Error(`OpenRouter answered ${status}`), { status, reason });
+    // A 402 can also mean "too many requests at the same time for this balance": that passes by itself.
+    const passing = status === 402 && /in.flight/i.test(JSON.stringify(problem ?? ""));
+    throw Object.assign(new Error(`OpenRouter answered ${status}`), { status, reason, passing });
   }
   const body = (answer ?? {}) as { choices?: { finish_reason?: unknown; message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
   const text = body.choices?.[0]?.message?.content;

@@ -25,8 +25,9 @@ import { acceptDraftsAction, changeDraftAction, tryProblemsAgainAction } from "@
 import CheckDraftsPage from "@/app/admin/questions/photos/check/page";
 import { GET as download } from "@/app/admin/questions/photos/download/route";
 import PhotoQuestionsPage from "@/app/admin/questions/photos/page";
+import { readAll } from "@/app/admin/questions/photos/read-all";
 import { POST as readRoute } from "@/app/admin/questions/photos/read/route";
-import { __setPhotoReader, countDrafts, listDrafts, listProblems, readPhoto } from "@/lib/admin/photo-drafts";
+import { __setPhotoReader, countDrafts, listDrafts, listProblems, readPhoto, type ReadOutcome } from "@/lib/admin/photo-drafts";
 import { buildReaderMessages, checkDraft, readReply, type PhotoQuestion } from "@/lib/admin/photo-reader";
 import { findReplaceable, setQuestionRetired } from "@/lib/admin/question-retire";
 import { createSubject } from "@/lib/admin/subjects";
@@ -199,7 +200,7 @@ describe("from photo to text question", () => {
     reply = "```json\n" + JSON.stringify(goodChoice()) + "\n```";
     expect(await (await read(ids.choice)).json()).toEqual({ result: "typed" });
     reply = { problem: "The bottom of the photo is missing" };
-    expect(await (await read(ids.whole)).json()).toEqual({ result: "problem" });
+    expect(await (await read(ids.whole)).json()).toMatchObject({ result: "problem", reason: expect.any(String) });
 
     expect(await countDrafts(ids.subject)).toEqual({ unread: [], waiting: 2, problems: 1 });
     expect((await listProblems(ids.subject))[0].problem).toContain("bottom of the photo");
@@ -320,6 +321,61 @@ describe("limits and guards", () => {
     expect(await says(poor, poor)).toMatchObject({ result: "stop", message: expect.stringContaining("can only afford 4000") });
     expect(await says({ status: 400, body: { error: { message: "x is not a valid model ID" } } })).toMatchObject({ result: "stop", message: expect.stringContaining("valid model ID") });
     expect(await says({ status: 200, body: { error: { code: 429, message: "slow down" } } })).toMatchObject({ result: "busy", message: expect.stringContaining("slow down") });
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("the message from the live site: OpenRouter lets only two photos run at once, and still every photo is read", async () => {
+    __setPhotoReader(null);
+    vi.stubEnv("OPENROUTER_API_KEY", "k");
+    let running = 0;
+    const sent: { reasoning?: unknown }[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body));
+      if (running >= 2) return Response.json({ error: { code: 402, message: "This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits." } }, { status: 402 });
+      running++;
+      await new Promise((r) => setTimeout(r, 20));
+      running--;
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ blocks: [{ t: "part", text: "Describe osmosis.", marks: 3, scheme: ["water moves"] }] }) } }] });
+    });
+    const log: string[] = [];
+    await readAll([1, 2, 3, 4, 5], { ask: () => readPhoto(ids.whole), stopped: () => false, sleep: async () => {}, onDone: (o) => log.push(o.result), onWait: () => {}, onHalt: (m) => log.push(m) });
+    expect(log).toEqual(["typed", "typed", "typed", "typed", "typed"]);
+    expect(sent[0].reasoning).toEqual({ effort: "low" });
+
+    // Never free: the last one waits longer and longer, says so, and gives up in the end. Real lack of credit stops at once.
+    const run = async (o: ReadOutcome) => {
+      const waits: number[] = [];
+      const halts: string[] = [];
+      await readAll([1, 2, 3, 4], { ask: async () => o, stopped: () => false, sleep: async (s) => void waits.push(s), onDone: () => {}, onWait: () => {}, onHalt: (m) => halts.push(m) });
+      return { waits, halts: halts.length };
+    };
+    expect(await run({ result: "busy", message: "x" })).toEqual({ waits: [10, 30, 60, 120, 300], halts: 1 });
+    expect((await run({ result: "stop", message: "x" })).waits).toEqual([]);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("an answer that was cut off is asked for once more with more room; a strange answer never blocks the others", async () => {
+    __setPhotoReader(null);
+    vi.stubEnv("OPENROUTER_API_KEY", "k");
+    const sizes: number[] = [];
+    let content = JSON.stringify({ blocks: [{ t: "part", text: "Describe osmosis.", marks: 3, scheme: ["water moves"] }] });
+    vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
+      const max = JSON.parse(init.body).max_tokens;
+      sizes.push(max);
+      const usage = { prompt_tokens: 10, completion_tokens: 5 };
+      return Response.json(max < 10_000 ? { choices: [{ finish_reason: "length", message: { content: null } }], usage } : { choices: [{ message: { content } }], usage });
+    });
+    const used = async () => Number((await one("SELECT coalesce(sum(input_tokens + output_tokens), 0) AS n FROM ai_usage")).n);
+    const before = await used();
+    expect(await readPhoto(ids.whole)).toEqual({ result: "typed" });
+    expect(sizes).toEqual([8000, 16000]);
+    expect((await used()) - before).toBe(30); // both answers cost something
+
+    // A character Postgres cannot store: a problem of this photo, not of the website.
+    content = JSON.stringify({ blocks: [{ t: "part", text: "Describe \u0000 osmosis.", marks: 3, scheme: ["water moves"] }] });
+    expect(["typed", "problem"]).toContain((await readPhoto(ids.whole)).result);
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });

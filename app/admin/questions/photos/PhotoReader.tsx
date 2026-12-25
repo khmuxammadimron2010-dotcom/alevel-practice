@@ -5,12 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { tryProblemsAgainAction } from "@/app/actions/photo-drafts";
+import { readAll } from "./read-all";
 import type { ReadOutcome } from "./read/route";
 
-const AT_ONCE = 3;
-const BUSY_WAITS = [10, 30, 60]; // seconds; after that the run stops
-
-type Run = { total: number; done: number; typed: number; problems: number };
+type Run = { total: number; done: number; typed: number; reasons: string[] }; // reasons: why photos could not be typed
 
 export function PhotoReader({ subjectId, unread, waiting, problems }: { subjectId: number; unread: number[]; waiting: number; problems: number }) {
   const router = useRouter();
@@ -28,24 +26,20 @@ export function PhotoReader({ subjectId, unread, waiting, problems }: { subjectI
     stop.current = false;
     setMessage("");
     setWorking(true);
-    setRun({ total: todo.length, done: 0, typed: 0, problems: 0 });
+    setRun({ total: todo.length, done: 0, typed: 0, reasons: [] });
 
-    const halt = (why: string) => { stop.current = true; setMessage(why); };
-    async function worker() {
-      for (let id = todo.shift(); id !== undefined && !stop.current; id = todo.shift()) {
-        for (let tries = 0; !stop.current; tries++) {
-          const outcome = await ask(id);
-          if (outcome.result === "stop") { halt(outcome.message); break; }
-          if (outcome.result !== "busy") {
-            setRun((r) => r && { ...r, done: r.done + 1, typed: r.typed + (outcome.result === "typed" ? 1 : 0), problems: r.problems + (outcome.result === "problem" ? 1 : 0) });
-            break;
-          }
-          if (tries >= BUSY_WAITS.length) { halt(`${outcome.message} Try again later: everything so far is saved.`); break; }
-          await new Promise((resolve) => setTimeout(resolve, BUSY_WAITS[tries] * 1000));
-        }
-      }
-    }
-    await Promise.all(Array.from({ length: AT_ONCE }, worker));
+    await readAll(todo, {
+      ask,
+      stopped: () => stop.current,
+      sleep: async (seconds) => {
+        for (let i = 0; i < seconds && !stop.current; i++) await new Promise((resolve) => setTimeout(resolve, 1000));
+      },
+      onDone: (o) => setRun((r) => r && {
+        ...r, done: r.done + 1, typed: r.typed + (o.result === "typed" ? 1 : 0), reasons: o.result === "problem" ? [...r.reasons, o.reason] : r.reasons,
+      }),
+      onWait: setMessage,
+      onHalt: setMessage,
+    });
     setWorking(false);
     router.refresh(); // the new numbers
   }
@@ -79,11 +73,19 @@ export function PhotoReader({ subjectId, unread, waiting, problems }: { subjectI
       {run && (
         <p role="status">
           {working ? `Reading… ${run.done} of ${run.total}. Keep this page open.` : `${run.done} of ${run.total} photos read.`}{" "}
-          {run.typed} typed, {run.problems} could not be typed.
+          {run.typed} typed, {run.reasons.length} could not be typed.
         </p>
       )}
       {run && <progress className="adm-meter" max={run.total} value={run.done} aria-label="Photos read" />}
       {message && <p className="notice-amber" role="alert">{message}</p>}
+      {run && run.reasons.length > 0 && (
+        <>
+          <p>Why some could not be typed:</p>
+          <ul>
+            {[...new Set(run.reasons)].slice(0, 5).map((why) => <li key={why}>{why} ({run.reasons.filter((r) => r === why).length})</li>)}
+          </ul>
+        </>
+      )}
       {unread.length > 0 && <p className="muted">Each photo uses a little of your OpenRouter credit. Photos use at most half of the daily AI limit; the rest is kept for marking.</p>}
     </div>
   );

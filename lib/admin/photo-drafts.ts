@@ -14,7 +14,7 @@ export { openRouterConfigured };
 
 export type ReadOutcome =
   | { result: "typed" } // a draft is waiting
-  | { result: "problem" } // this photo could not be typed; the reason is saved with it
+  | { result: "problem"; reason: string } // this photo could not be typed; the reason is saved with it
   | { result: "gone" } // not a photo question in use (any more)
   | { result: "busy"; message: string } // try again a little later
   | { result: "stop"; message: string }; // no use going on now
@@ -34,12 +34,19 @@ const askAi: Ask = async (q) => {
     maxTokens,
     timeoutMs: 120_000,
     title: "Practice site question typing",
+    effort: "low", // copying needs little thinking, and thinking uses up the same maxTokens
   });
   // OpenRouter wants credit for the LONGEST answer allowed, not for the real one. With little credit left, ask for a shorter one.
-  return ask(8_000).catch((err: { status?: unknown }) => {
+  const first = await ask(8_000).catch((err: { status?: unknown }) => {
     if (err?.status !== 402) throw err;
     return ask(3_000);
   });
+  if (!first.cut) return first;
+  // Cut off: once more with more room. If that is not possible, the first answer stays (and is reported as cut off).
+  const second = await ask(16_000).catch(() => null);
+  if (!second) return first;
+  const usage = { inputTokens: first.usage.inputTokens + second.usage.inputTokens, outputTokens: first.usage.outputTokens + second.usage.outputTokens };
+  return { ...second, usage };
 };
 
 /** Let the AI type ONE photo question and keep the result as a draft. */
@@ -73,9 +80,10 @@ export async function readPhoto(questionId: number): Promise<ReadOutcome> {
   try {
     reply = await (override ?? askAi)(question);
   } catch (err) {
-    const { status, reason } = err as { status?: unknown; reason?: string };
+    const { status, reason, passing } = err as { status?: unknown; reason?: string; passing?: boolean };
     const says = reason ? ` OpenRouter says: "${reason}"` : "";
     if (status === 401) return { result: "stop", message: `OpenRouter does not know the key. Check OPENROUTER_API_KEY in Railway.${says}` };
+    if (passing) return { result: "busy", message: `OpenRouter wants fewer photos at the same time.${says}` };
     if (status === 402) return { result: "stop", message: `There is not enough OpenRouter credit (or the key has reached its own limit). Add credit, then go on.${says}` };
     // Not about this one photo but about the set-up: going on would fail for every photo.
     if (status === 403 || status === 404 || (status === 400 && /model|endpoint|provider|key|policy|location|region/i.test(reason ?? ""))) {
@@ -87,18 +95,21 @@ export async function readPhoto(questionId: number): Promise<ReadOutcome> {
   await addUsage(reply.usage).catch(() => undefined);
 
   try {
-    if (reply.text === null) return saveProblem(questionId, "The AI sent no text.");
+    if (reply.text === null) return saveProblem(questionId, reply.cut ? CUT_OFF : "The AI sent no text.");
     const read = await readReply(question, parseJsonReply(reply.text));
     if (!read.ok) return saveProblem(questionId, read.reason);
     const d = read.draft;
     await saveDraft([questionId, d.text, toJson(d.points), toJson(d.options), toJson(d.boxes), d.diagram, toJson(d.warnings), null]);
     return { result: "typed" };
   } catch (err) {
-    if (err instanceof InvalidAiOutputError) return saveProblem(questionId, reply.cut ? "The AI's answer was too long and was cut off." : "The AI's answer could not be used.");
-    throw err;
+    if (err instanceof InvalidAiOutputError) return saveProblem(questionId, reply.cut ? CUT_OFF : "The AI's answer could not be used.");
+    // Anything else that goes wrong with this one photo must not stop the others. (No database = this fails too, and the page waits.)
+    console.error(`[photos] question ${questionId}: ${(err as Error)?.message}`);
+    return saveProblem(questionId, "The AI's answer could not be saved.");
   }
 }
 
+const CUT_OFF = "The AI's answer was too long and was cut off.";
 const toJson = (v: unknown) => (v === null ? null : JSON.stringify(v));
 
 async function saveDraft(values: unknown[]): Promise<void> {
@@ -113,8 +124,9 @@ async function saveDraft(values: unknown[]): Promise<void> {
 }
 
 async function saveProblem(questionId: number, reason: string): Promise<ReadOutcome> {
-  await saveDraft([questionId, null, null, null, null, null, "[]", reason.slice(0, 500)]);
-  return { result: "problem" };
+  const short = reason.replaceAll("\u0000", "").slice(0, 500);
+  await saveDraft([questionId, null, null, null, null, null, "[]", short]);
+  return { result: "problem", reason: short };
 }
 
 // --- the lists on the screen -------------------------------------------------------------------
