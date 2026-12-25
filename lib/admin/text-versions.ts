@@ -18,13 +18,14 @@ export type TextVersionPlan = {
 };
 type Work = { question: Row; text: string; points: string[]; pictures: string[] };
 
-// Every question in use of the subject; `hasImage` = the whole question is a picture (not just a diagram on a text version).
+// Every question in use of the subject. Text versions made here or by the AI are left out: each belongs to ONE picture question, so it must
+// never count as the text version of a neighbour from the same exam question.
 const IN_USE_SQL =
   `SELECT q.id, q.topic_id AS "topicId", t.name AS topic, q.level, q.type, q.text, q.max_marks AS "maxMarks",
-            (q.image_url IS NOT NULL AND q.text_version_of IS NULL) AS "hasImage"
+            (q.image_url IS NOT NULL) AS "hasImage"
        FROM questions q
        JOIN topics t ON t.id = q.topic_id
-      WHERE t.subject_id = $1 AND q.retired_at IS NULL
+      WHERE t.subject_id = $1 AND q.retired_at IS NULL AND q.text_version_of IS NULL
       ORDER BY t.name, q.id`;
 
 async function questionsInUse(client: PoolClient, subjectId: number, lock: boolean): Promise<Row[]> {
@@ -97,49 +98,64 @@ export async function makeTextVersions(
     const { work } = makePlan(await questionsInUse(client, subjectId, true), pack);
     if (work.length !== expected || work.some((w) => w.pictures.length > 0 && !stacked.has(w.pictures.join("|")))) return { ok: false, found: work.length };
 
-    // A few big statements instead of several per question: the real database is not on the same machine, so every round trip counts.
-    const pictureIds = work.map((w) => w.question.id);
-    const items = JSON.stringify(work.map((w) => ({ id: w.question.id, text: w.text, points: w.points })));
-
-    // 1. The text twins: one that was made before comes back into use with the new wording; the others are new.
-    await client.query(
-      `UPDATE questions v SET text = w.text, image_url = NULL, retired_at = NULL, retired_by = NULL, updated_at = now()
-         FROM jsonb_to_recordset($1::jsonb) AS w(id integer, text text, points jsonb)
-        WHERE v.text_version_of = w.id`,
-      [items],
-    );
-    await client.query(
-      `INSERT INTO questions (topic_id, level, type, text, max_marks, owner_id, difficulty, text_version_of)
-       SELECT p.topic_id, p.level, 'long', w.text, p.max_marks, p.owner_id, p.difficulty, p.id
-         FROM jsonb_to_recordset($1::jsonb) AS w(id integer, text text, points jsonb) JOIN questions p ON p.id = w.id
-        WHERE NOT EXISTS (SELECT 1 FROM questions v WHERE v.text_version_of = p.id)
-        ORDER BY p.id`,
-      [items],
-    );
-    // 2. The scheme: the points as text, plus the picture question's official scheme picture (teachers and the marker only).
-    await client.query(
-      `INSERT INTO mark_schemes (question_id, points, image, image_type)
-       SELECT v.id, w.points, s.image, s.image_type
-         FROM jsonb_to_recordset($1::jsonb) AS w(id integer, text text, points jsonb) JOIN questions v ON v.text_version_of = w.id LEFT JOIN mark_schemes s ON s.question_id = w.id
-       ON CONFLICT (question_id) DO UPDATE SET points = EXCLUDED.points, image = EXCLUDED.image, image_type = EXCLUDED.image_type`,
-      [items],
-    );
-    // 3. The diagrams (only a few questions have one).
-    for (const { question, pictures } of work) {
-      const image = stacked.get(pictures.join("|"));
-      if (!image) continue;
-      const version = crypto.createHash("sha256").update(image).digest("hex").slice(0, 12);
-      await client.query(
-        `WITH twin AS (
-           UPDATE questions SET image_url = '/api/question-images/' || id || '?v=' || $3::text WHERE text_version_of = $1 RETURNING id
-         )
-         INSERT INTO question_images (question_id, data, version) SELECT id, $2::bytea, $3::text FROM twin
-         ON CONFLICT (question_id) DO UPDATE SET data = EXCLUDED.data, version = EXCLUDED.version`,
-        [question.id, image, version],
-      );
-    }
-    // 4. The picture questions go out of use.
-    await client.query("UPDATE questions SET retired_at = now(), retired_by = $2 WHERE id = ANY($1::int[])", [pictureIds, adminId]);
+    await saveTwins(client, adminId, work.map((w) => ({ id: w.question.id, text: w.text, points: w.points, options: null, picture: stacked.get(w.pictures.join("|")) ?? null })));
     return { ok: true, found: work.length };
   });
+}
+
+export type Twin = {
+  id: number; // the picture question
+  text: string;
+  points: string[] | null; // written questions; null for multiple choice
+  options: string[] | null; // multiple choice: the choices in the order A, B, C, D; null for written questions
+  picture: Buffer | null; // only the diagram
+};
+
+/**
+ * Save the text twins and retire their picture questions, inside the caller's transaction (which has checked and locked them).
+ * A picture multiple-choice question becomes ordinary multiple choice; the right letter is copied from its own scheme.
+ */
+export async function saveTwins(client: PoolClient, adminId: number, twins: Twin[]): Promise<void> {
+  // A few big statements instead of several per question: the real database is not on the same machine, so every round trip counts.
+  const items = JSON.stringify(twins.map(({ id, text, points, options }) => ({ id, text, points, options })));
+
+  // 1. The text twins: one that was made before comes back into use with the new wording; the others are new.
+  await client.query(
+    `UPDATE questions v SET text = w.text, options = w.options, image_url = NULL, retired_at = NULL, retired_by = NULL, updated_at = now()
+       FROM jsonb_to_recordset($1::jsonb) AS w(id integer, text text, options jsonb)
+      WHERE v.text_version_of = w.id`,
+    [items],
+  );
+  await client.query(
+    `INSERT INTO questions (topic_id, level, type, text, options, max_marks, owner_id, difficulty, text_version_of)
+     SELECT p.topic_id, p.level, CASE WHEN p.type = 'pic_mcq' THEN 'mcq' ELSE 'long' END, w.text, w.options, p.max_marks, p.owner_id, p.difficulty, p.id
+       FROM jsonb_to_recordset($1::jsonb) AS w(id integer, text text, options jsonb) JOIN questions p ON p.id = w.id
+      WHERE NOT EXISTS (SELECT 1 FROM questions v WHERE v.text_version_of = p.id)
+      ORDER BY p.id`,
+    [items],
+  );
+  // 2. The scheme: the points as text or the right letter, plus the picture question's official scheme picture (teachers and the marker only).
+  await client.query(
+    `INSERT INTO mark_schemes (question_id, points, correct_option, image, image_type)
+     SELECT v.id, w.points, s.correct_option, s.image, s.image_type
+       FROM jsonb_to_recordset($1::jsonb) AS w(id integer, points jsonb) JOIN questions v ON v.text_version_of = w.id LEFT JOIN mark_schemes s ON s.question_id = w.id
+     ON CONFLICT (question_id) DO UPDATE
+        SET points = EXCLUDED.points, correct_option = EXCLUDED.correct_option, image = EXCLUDED.image, image_type = EXCLUDED.image_type`,
+    [items],
+  );
+  // 3. The diagrams (only a few questions have one).
+  for (const { id, picture } of twins) {
+    if (!picture) continue;
+    const version = crypto.createHash("sha256").update(picture).digest("hex").slice(0, 12);
+    await client.query(
+      `WITH twin AS (
+         UPDATE questions SET image_url = '/api/question-images/' || id || '?v=' || $3::text WHERE text_version_of = $1 RETURNING id
+       )
+       INSERT INTO question_images (question_id, data, version) SELECT id, $2::bytea, $3::text FROM twin
+       ON CONFLICT (question_id) DO UPDATE SET data = EXCLUDED.data, version = EXCLUDED.version`,
+      [id, picture, version],
+    );
+  }
+  // 4. The picture questions go out of use.
+  await client.query("UPDATE questions SET retired_at = now(), retired_by = $2 WHERE id = ANY($1::int[])", [twins.map((t) => t.id), adminId]);
 }

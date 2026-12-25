@@ -18,7 +18,7 @@ export const CONTENT_TABLES = ["classes", "subjects", "topics", "questions", "ma
 // books point at users (created_by), subjects and classes, so they come last; book_classes / book_covers point at books. Not in the content copy.
 // teacher_subjects = which subjects each teacher checks (points at users and subjects, so after both). attempts.checked_by
 // points at users too and needs nothing special: attempts come after users.
-export const ALL_TABLES = [...CONTENT_TABLES, "users", "student_visits", "user_avatars", "teacher_subjects", "attempts", "answers", "ai_usage", "site_settings", "site_images", "site_settings_audit", "books", "book_classes", "book_covers", "books_audit"];
+export const ALL_TABLES = [...CONTENT_TABLES, "users", "student_visits", "user_avatars", "teacher_subjects", "attempts", "answers", "ai_usage", "site_settings", "site_images", "site_settings_audit", "books", "book_classes", "book_covers", "books_audit", "question_drafts"];
 
 // Columns of CONTENT tables that point at users (who owns / retired a question). Users are inserted AFTER questions, so these are
 // left empty at first and filled in once the users are there. A dump without users (the content copy) leaves them empty: the new

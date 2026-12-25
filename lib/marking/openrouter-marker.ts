@@ -45,21 +45,27 @@ export function parseJsonReply(text: string): unknown {
 
 export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-export function createOpenRouterMarker(opts: { apiKey: string; model: string; fetchImpl?: FetchLike }) {
+/** One question to the model. Returns its text and the tokens used; an HTTP error is thrown with its `status`. */
+export async function askOpenRouter(opts: { apiKey: string; model: string; fetchImpl?: FetchLike; messages: unknown[]; maxTokens: number; timeoutMs: number; title: string }) {
   const doFetch: FetchLike = opts.fetchImpl ?? ((url, init) => fetch(url, init));
+  const res = await doFetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json", "X-Title": opts.title },
+    body: JSON.stringify({ model: opts.model, messages: opts.messages, response_format: { type: "json_object" }, max_tokens: opts.maxTokens, provider: { data_collection: "deny" } }),
+    signal: AbortSignal.timeout(opts.timeoutMs),
+  });
+  if (!res.ok) throw Object.assign(new Error(`OpenRouter answered ${res.status}`), { status: res.status });
+  const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  const text = body.choices?.[0]?.message?.content;
+  return { text: typeof text === "string" ? text : null, usage: { inputTokens: body.usage?.prompt_tokens ?? 0, outputTokens: body.usage?.completion_tokens ?? 0 } };
+}
+
+export function createOpenRouterMarker(opts: { apiKey: string; model: string; fetchImpl?: FetchLike }) {
   return {
     async mark(job: MarkingJob): Promise<MarkerOutput> {
-      const res = await doFetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json", "X-Title": "Practice site marking helper" },
-        body: JSON.stringify({ model: opts.model, messages: buildOpenRouterMessages(job), response_format: { type: "json_object" }, max_tokens: 3000, provider: { data_collection: "deny" } }),
-        signal: AbortSignal.timeout(60_000),
-      });
-      if (!res.ok) throw Object.assign(new Error(`OpenRouter answered ${res.status}`), { status: res.status });
-      const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
-      const text = body.choices?.[0]?.message?.content;
-      if (typeof text !== "string") throw new InvalidAiOutputError("the model sent no text");
-      return { raw: parseJsonReply(text), usage: { inputTokens: body.usage?.prompt_tokens ?? 0, outputTokens: body.usage?.completion_tokens ?? 0 } };
+      const { text, usage } = await askOpenRouter({ ...opts, messages: buildOpenRouterMessages(job), maxTokens: 3000, timeoutMs: 60_000, title: "Practice site marking helper" });
+      if (text === null) throw new InvalidAiOutputError("the model sent no text");
+      return { raw: parseJsonReply(text), usage };
     },
   };
 }

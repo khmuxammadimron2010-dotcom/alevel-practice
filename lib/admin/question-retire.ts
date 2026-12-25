@@ -96,13 +96,14 @@ export async function setQuestionRetired(adminId: number, questionId: number, re
 /** Which picture questions of a subject could be retired because text versions replace them. Changes nothing. */
 export async function findReplaceable(subjectId: number): Promise<Replaceable> {
   if (!isId(subjectId)) return classifyReplaceable([]);
-  // The non-retired questions of the subject, in the shape the rule wants.
+  // The non-retired questions of the subject, in the shape the rule wants. A text version (text_version_of) belongs to ONE picture
+  // question, so it must not count for its neighbours from the same exam question.
   return classifyReplaceable(
     await query<RetireCandidate>(
-      `SELECT q.id, q.topic_id AS "topicId", q.level, q.type, q.text, q.max_marks AS "maxMarks", (q.image_url IS NOT NULL AND q.text_version_of IS NULL) AS "hasImage"
+      `SELECT q.id, q.topic_id AS "topicId", q.level, q.type, q.text, q.max_marks AS "maxMarks", (q.image_url IS NOT NULL) AS "hasImage"
          FROM questions q
          JOIN topics t ON t.id = q.topic_id
-        WHERE t.subject_id = $1 AND q.retired_at IS NULL
+        WHERE t.subject_id = $1 AND q.retired_at IS NULL AND q.text_version_of IS NULL
         ORDER BY q.id`,
       [subjectId],
     ),
@@ -124,10 +125,10 @@ export async function retireReplaced(
     if (isId(subjectId)) {
       // FOR UPDATE OF q: nobody can edit or retire these questions between the count and the change.
       const rows = await client.query<RetireCandidate>(
-        `SELECT q.id, q.topic_id AS "topicId", q.level, q.type, q.text, q.max_marks AS "maxMarks", (q.image_url IS NOT NULL AND q.text_version_of IS NULL) AS "hasImage"
+        `SELECT q.id, q.topic_id AS "topicId", q.level, q.type, q.text, q.max_marks AS "maxMarks", (q.image_url IS NOT NULL) AS "hasImage"
            FROM questions q
            JOIN topics t ON t.id = q.topic_id
-          WHERE t.subject_id = $1 AND q.retired_at IS NULL
+          WHERE t.subject_id = $1 AND q.retired_at IS NULL AND q.text_version_of IS NULL
           ORDER BY q.id
             FOR UPDATE OF q`,
         [subjectId],

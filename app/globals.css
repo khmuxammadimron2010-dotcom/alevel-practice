@@ -1663,3 +1663,10 @@ textarea.qt-part-answer { min-height: calc(4 * 2rem + 1rem); } /* at least four 
 /* The AI helper's suggestion under a question on the teacher's check page */
 .ai-suggest { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-soft); }
 .ai-suggest ul { margin: 0.25rem 0 0.5rem 1.25rem; padding: 0; }
+
+/* A photo question beside the text the AI typed (/admin/questions/photos/check) */
+.ph-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.ph-pair h3 { margin-top: 0; }
+.ph-options { padding-left: 1.6rem; margin: 0.6rem 0; }
+.ph-options li { margin: 0.25rem 0; }
+@media (max-width: 760px) { .ph-pair { grid-template-columns: minmax(0, 1fr); } }

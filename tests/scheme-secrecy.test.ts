@@ -195,7 +195,7 @@ describe("AI marking (phase 4) stays inside lib/marking and keeps secrets out of
 
 /** The files that serve the teacher: admin pages and routes, admin actions. */
 const adminPageFiles = sourceFiles("app/admin").filter((f) => /\/(page\.tsx|route\.ts)$/.test(f));
-const adminActionFiles = ["classes", "questions", "review", "students", "subjects", "teachers", "topical", "personalize", "avatars", "books", "question-retire", "checking"].map((n) => `app/actions/${n}.ts`);
+const adminActionFiles = ["classes", "questions", "review", "students", "subjects", "teachers", "topical", "personalize", "avatars", "books", "question-retire", "photo-drafts", "checking"].map((n) => `app/actions/${n}.ts`);
 
 /** Every `export async function` / `export default async function` in a file, with the code that starts its body. */
 function exportedFunctions(source: string): { name: string; afterStart: string }[] {
@@ -326,6 +326,7 @@ describe("teacher accounts and Google sign-in: the scheme still never reaches st
       "app/admin/subjects/page.tsx", "app/admin/teachers/page.tsx", "app/admin/questions/import-pack/page.tsx", "app/admin/questions/import-pack/upload/route.ts",
       "app/admin/questions/import-picture-mcq/page.tsx", "app/admin/questions/import-picture-mcq/upload/route.ts",
       "app/admin/questions/text-versions/page.tsx", "app/admin/questions/text-versions/upload/route.ts", "app/admin/questions/photos/page.tsx",
+      "app/admin/questions/photos/check/page.tsx", "app/admin/questions/photos/read/route.ts", "app/admin/questions/photos/download/route.ts", "app/actions/photo-drafts.ts",
       "app/actions/personalize.ts", "app/admin/personalize/page.tsx", "app/admin/personalize/upload/route.ts", "app/actions/avatars.ts",
     ];
     for (const f of adminOnly) {

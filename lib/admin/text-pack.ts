@@ -16,7 +16,7 @@ import { findQuestionParts } from "../question-parts";
 type TextBlock = { t: "text"; label: string; text: string; for: string[] | null };
 type PictureBlock = { t: "picture"; file: string; for: string[] | null };
 type PartBlock = { t: "part"; label: string; text: string; marks: number; scheme: string[] };
-type Block = TextBlock | PictureBlock | PartBlock;
+export type Block = TextBlock | PictureBlock | PartBlock;
 
 export type TextPack = {
   questions: Map<string, Block[]>; // key = "2021-MJ-11 Q1"
@@ -25,8 +25,8 @@ export type TextPack = {
 export type TextPackResult = { pack?: TextPack; fatal?: string; errors: string[] };
 
 const MAX_ERRORS = 100;
-const MAX_TEXT = 5000; // the same limits as the question form (lib/admin/question-validation.ts), so a teacher can edit the result
-const MAX_POINT = 1000;
+export const MAX_TEXT = 5000; // the same limits as the question form (lib/admin/question-validation.ts), so a teacher can edit the result
+export const MAX_POINT = 1000;
 const MAX_PICTURE_BYTES = 1_500_000;
 const LABEL = /^(?:\([a-z]\)(?:\([ivx]{1,6}\))?)?$/; // "", "(a)" or "(a)(ii)"
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -62,19 +62,27 @@ export function parseTextPack(file: string): TextPackResult {
       continue;
     }
     if (questions.has(where)) errors.push(`${where}: is in the file twice`);
-    const blocks: Block[] = [];
-    for (const b of q.blocks as unknown[]) {
-      const block = readBlock(b, pictures);
-      if (typeof block === "string") errors.push(`${where}: ${block}`);
-      else blocks.push(block);
-    }
-    const labels = blocks.flatMap((b) => (b.t === "part" ? [b.label] : []));
-    if (new Set(labels).size !== labels.length) errors.push(`${where}: a part is there twice`);
+    const { blocks, errors: wrong } = readBlocks(q.blocks as unknown[], pictures);
+    errors.push(...wrong.map((e) => `${where}: ${e}`));
     questions.set(where, blocks);
   }
   if (errors.length > 0) return { errors: errors.slice(0, MAX_ERRORS) };
   if (questions.size === 0) return { fatal: "The file has no questions.", errors: [] };
   return { pack: { questions, pictures }, errors: [] };
+}
+
+/** The blocks of ONE exam question, checked. Use them only when `errors` is empty. */
+export function readBlocks(raw: unknown[], pictures: Map<string, Buffer>): { blocks: Block[]; errors: string[] } {
+  const blocks: Block[] = [];
+  const errors: string[] = [];
+  for (const b of raw) {
+    const block = readBlock(b, pictures);
+    if (typeof block === "string") errors.push(block);
+    else blocks.push(block);
+  }
+  const labels = blocks.flatMap((b) => (b.t === "part" ? [b.label] : []));
+  if (new Set(labels).size !== labels.length) errors.push("a part is there twice");
+  return { blocks, errors };
 }
 
 /** One checked block, or a sentence that says what is wrong with it. */
@@ -111,7 +119,7 @@ export function examKey(text: string): string | null {
 }
 
 /** What a picture question asks for: its part labels with marks, or one part without a label ("Answer the question [n]"). */
-function askedParts(text: string, maxMarks: number): { label: string; marks: number }[] | null {
+export function askedParts(text: string, maxMarks: number): { label: string; marks: number }[] | null {
   const list = /^\s*answer each part and start each answer with its label:\s*(.*)$/im.exec(text);
   if (list) {
     const parts = list[1].split(",").map((piece) => /^\s*((?:\([A-Za-z0-9]{1,6}\))+)\s*\[(\d{1,3})\]\s*$/.exec(piece));
@@ -122,7 +130,7 @@ function askedParts(text: string, maxMarks: number): { label: string; marks: num
 }
 
 /** "(b)" covers "(b)", "(b)(i)", "(b)(ii)" ...; "" covers everything. */
-const covers = (label: string, part: string) => part === label || part.startsWith(`${label}(`) || label === "";
+export const covers = (label: string, part: string) => part === label || part.startsWith(`${label}(`) || label === "";
 
 export type TextVersion = { ok: true; text: string; points: string[]; pictures: string[] } | { ok: false; reason: string };
 
@@ -132,6 +140,11 @@ export function buildTextVersion(picture: { text: string; maxMarks: number }, pa
   if (!key) return { ok: false, reason: "its first line does not name an exam paper and question" };
   const blocks = pack.questions.get(key);
   if (!blocks) return { ok: false, reason: "this exam question is not in the file" };
+  return buildFromBlocks(picture, blocks);
+}
+
+/** The same, from the blocks of its exam question. */
+export function buildFromBlocks(picture: { text: string; maxMarks: number }, blocks: Block[]): TextVersion {
   const asked = askedParts(picture.text, picture.maxMarks);
   if (!asked) return { ok: false, reason: "its list of parts could not be read" };
 
@@ -140,7 +153,7 @@ export function buildTextVersion(picture: { text: string; maxMarks: number }, pa
   const chosen = new Set<PartBlock>();
   for (const a of asked) {
     const under = all.filter((p) => covers(a.label, p.label));
-    if (under.reduce((sum, p) => sum + p.marks, 0) !== a.marks) return { ok: false, reason: `the marks of ${a.label || "the question"} are different in the file` };
+    if (under.reduce((sum, p) => sum + p.marks, 0) !== a.marks) return { ok: false, reason: `the marks of ${a.label || "the question"} are different` };
     under.forEach((p) => chosen.add(p));
   }
   const parts = all.filter((p) => chosen.has(p));

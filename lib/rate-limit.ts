@@ -39,6 +39,7 @@ export const LIMITS = {
   verifyEmailsPerHour: 3, // verification emails per teacher per hour (key `verify:send:user:<id>`)
   verifyLinksPerIp: 30, // verification link tries per IP per 15 min
   aiSuggestionsPerHour: 120, // "Ask AI for a suggestion" clicks per staff user per hour (key `suggest:user:<id>`)
+  photoReadsPerHour: 1500, // photo questions the AI types out per Hakimov per hour (key `photo:read:user:<id>`)
   bookUploadsPerHour: 10, // PDF uploads per staff user per hour (key `book:upload:user:<id>`)
 };
 

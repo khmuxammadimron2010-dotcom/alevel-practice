@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { PHOTO_PAGE_SIZE, countPhotoQuestions, listPhotoQuestions } from "@/lib/admin/photo-questions";
+import { countDrafts, openRouterConfigured } from "@/lib/admin/photo-drafts";
 import { Pager } from "../../Pager";
+import { PhotoReader } from "./PhotoReader";
 
 export const metadata = { title: "Questions that are still photos" };
 
-// Hakimov only, read-only: which questions are still a photo, by subject and topic, and the list for one subject.
+// Hakimov only: which questions are still a photo, by subject and topic, the list for one subject, the download, and the button that lets
+// the AI type them out (nothing changes for students until the Hakimov uses a text on ./check).
 export default async function PhotoQuestionsPage({ searchParams }: { searchParams: Promise<{ subject?: string; page?: string }> }) {
   await requireAdmin();
   const params = await searchParams;
@@ -29,6 +32,7 @@ export default async function PhotoQuestionsPage({ searchParams }: { searchParam
   const wanted = Number(params.page);
   const page = Number.isSafeInteger(wanted) && wanted >= 1 ? Math.min(wanted, pages) : 1;
   const rows = chosen ? await listPhotoQuestions(chosen.id, page) : [];
+  const drafts = chosen ? await countDrafts(chosen.id) : null;
   const chosenTopics = chosen ? topics.filter((t) => t.subjectId === chosen.id && t.written + t.choice > 0) : [];
 
   return (
@@ -53,14 +57,28 @@ export default async function PhotoQuestionsPage({ searchParams }: { searchParam
                   <td>{s.diagram}</td>
                   <td>{s.total - s.photos - s.diagram}</td>
                   <td>{s.total}</td>
-                  <td>{s.photos > 0 ? <Link href={`/admin/questions/photos?subject=${s.id}`}>Show the list</Link> : <span className="muted">Done</span>}</td>
+                  <td>{s.photos > 0 ? <Link href={`/admin/questions/photos?subject=${s.id}`}>Open</Link> : <span className="muted">Done</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         <p className="muted">Retired questions are not counted.</p>
+        {photos > 0 && <Download href="/admin/questions/photos/download" label={`Download all ${photos} photos (ZIP)`} />}
       </div>
+
+      {chosen && drafts && (
+        <div className="card section">
+          <h2>{chosen.name}: turn photos into text</h2>
+          {openRouterConfigured() ? (
+            <PhotoReader key={chosen.id} subjectId={chosen.id} unread={drafts.unread} waiting={drafts.waiting} problems={drafts.problems} />
+          ) : (
+            <p className="muted">The AI is not set up on this website: the setting OPENROUTER_API_KEY is missing.</p>
+          )}
+          <h3>Keep a copy</h3>
+          <Download href={`/admin/questions/photos/download?subject=${chosen.id}`} label={`Download the ${chosen.photos} ${chosen.name} photos (ZIP)`} />
+        </div>
+      )}
 
       {chosen && (
         <div className="card section">
@@ -109,6 +127,16 @@ export default async function PhotoQuestionsPage({ searchParams }: { searchParam
           <Pager page={page} pages={pages} href={(p) => `/admin/questions/photos?subject=${chosen.id}&page=${p}`} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** A plain link (never prefetched). The file holds the answers, so say so. */
+function Download({ href, label }: { href: string; label: string }) {
+  return (
+    <div className="toolbar">
+      <a className="btn btn-ghost" href={href} download>{label}</a>
+      <span className="muted">The marking schemes are inside. Do not give this file to students.</span>
     </div>
   );
 }
