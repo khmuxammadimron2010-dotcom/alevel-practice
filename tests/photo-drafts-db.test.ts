@@ -123,7 +123,6 @@ describe("reading the AI's answer", () => {
     expect(await bad((w) => { w.blocks[4].marks = 3; })).toMatch(/marks/);
     expect(await bad((w) => { w.blocks.pop(); })).toMatch(/does not fit/);
     expect(await bad((w) => { w.blocks[4].scheme = []; })).toMatch(/does not fit/);
-    expect(await bad((w) => { w.blocks[1].right = 100; })).toMatch(/wrong place/);
     expect(await bad((w) => { w.problem = "The photo is cut off"; })).toBe("The AI says: The photo is cut off");
     for (const junk of [null, 5, "x", [], {}, { blocks: "x" }, { blocks: [null] }]) expect(await bad(() => (junk === null ? { blocks: null } : junk))).toMatch(/could not be used/);
 
@@ -131,6 +130,39 @@ describe("reading the AI's answer", () => {
     expect((await readReply(choice, goodChoice())).ok).toBe(true);
     expect(await readReply(choice, { ...goodChoice(), options: ["a", "b", "c"] })).toMatchObject({ ok: false });
     expect(await readReply(choice, { ...goodChoice(), options: ["a", "b", "c", "c"] })).toMatchObject({ ok: false });
+  });
+
+  it("accepts the same answer written in another way", async () => {
+    const [text, drawing, a, b, bi] = goodWritten().blocks;
+    const usual = await readReply(question(), goodWritten());
+    const other = await readReply(question(), [{ problem: "None", blocks: [
+      { ...text, label: null, for: ["all"] }, { t: "image", box_2d: [400, 250, 600, 750] },
+      { ...a, label: "3(a)", marks: "1", scheme: "SECRET red blood cell" }, { ...b, label: "b" }, { ...bi, label: "(i)", marks: undefined },
+      { t: "part", label: "(c)", text: "Not on this question.", marks: 4, scheme: [] },
+    ] }]);
+    expect(drawing).toBeTruthy();
+    expect(usual.ok && other.ok && other.draft).toEqual(usual.ok && usual.draft);
+
+    // Lines that look like parts or marks are kept, but cannot cut the question.
+    const w = goodWritten();
+    w.blocks[4].text = "Explain:\n(i) this [1]\n(ii) that";
+    const r = await readReply(question(), w);
+    expect(r.ok && r.draft.text).toContain("(b)(i) Explain:\ni) this (1 mark)\nii) that [2]");
+
+    const choice = question({ type: "pic_mcq", text: "Paper 11 · Question 7", maxMarks: 1 });
+    const options = async (o: unknown) => { const c = await readReply(choice, { ...goodChoice(), options: o }); return c.ok ? c.draft.options : c.reason; };
+    expect(await options({ A: "one", B: "two", C: "three", D: 4 })).toEqual(["one", "two", "three", "4"]);
+    expect(await options(["A one", "B. two", "C) three", "D four"])).toEqual(["one", "two", "three", "four"]);
+    expect(await options(["A cell", "tissue", "organ", "system"])).toEqual(["A cell", "tissue", "organ", "system"]);
+  });
+
+  it("a drawing with a strange place, or choices that are drawings, keep the whole photo and say so", async () => {
+    const w = goodWritten();
+    w.blocks[1].right = 100;
+    const r = await readReply(question(), w);
+    expect(r.ok && [r.draft.boxes[0].right, r.draft.warnings.length]).toEqual([1000, 1]);
+    const c = await readReply(question({ type: "pic_mcq", text: "Paper 11 · Question 7", maxMarks: 1 }), { ...goodChoice(), options: ["A", "B", "C", "D"] });
+    expect(c.ok && [c.draft.options!.join(""), c.draft.diagram !== null]).toEqual(["ABCD", true]);
   });
 
   it("warns when the text speaks of a figure but no picture was cut out", async () => {
@@ -268,6 +300,28 @@ describe("limits and guards", () => {
     expect(await failed(400)).toBe("problem");
     reply = "not json";
     expect((await readPhoto(ids.whole)).result).toBe("problem");
+  });
+
+  it("asks for a shorter answer when there is little credit, and passes on what OpenRouter says", async () => {
+    __setPhotoReader(null);
+    vi.stubEnv("OPENROUTER_API_KEY", "k");
+    const sizes: number[] = [];
+    let answers: { status: number; body: unknown }[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
+      sizes.push(JSON.parse(init.body).max_tokens);
+      const { status, body } = answers.shift()!;
+      return Response.json(body, { status });
+    });
+    const says = async (...list: typeof answers) => { answers = list; return readPhoto(ids.whole); };
+    const poor = { status: 402, body: { error: { code: 402, message: "can only afford 4000" } } };
+    const good = { status: 200, body: { choices: [{ message: { content: JSON.stringify({ blocks: [{ t: "part", text: "Describe osmosis.", marks: 3, scheme: ["water moves"] }] }) } }] } };
+    expect(await says(poor, good)).toEqual({ result: "typed" });
+    expect(sizes).toEqual([8000, 3000]);
+    expect(await says(poor, poor)).toMatchObject({ result: "stop", message: expect.stringContaining("can only afford 4000") });
+    expect(await says({ status: 400, body: { error: { message: "x is not a valid model ID" } } })).toMatchObject({ result: "stop", message: expect.stringContaining("valid model ID") });
+    expect(await says({ status: 200, body: { error: { code: 429, message: "slow down" } } })).toMatchObject({ result: "busy", message: expect.stringContaining("slow down") });
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("stops at half of the daily AI limit, before the AI is asked", async () => {

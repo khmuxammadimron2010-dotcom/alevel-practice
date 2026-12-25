@@ -19,22 +19,28 @@ export type ReadOutcome =
   | { result: "busy"; message: string } // try again a little later
   | { result: "stop"; message: string }; // no use going on now
 
-type Ask = (q: PhotoQuestion) => Promise<{ text: string | null; usage: AiUsage }>;
+type Ask = (q: PhotoQuestion) => Promise<{ text: string | null; cut?: boolean; usage: AiUsage }>;
 let override: Ask | null = null;
 /** Tests plug in a fake AI (the real network is never used in tests). */
 export function __setPhotoReader(ask: Ask | null): void {
   override = ask;
 }
 
-const askAi: Ask = (q) =>
-  askOpenRouter({
+const askAi: Ask = async (q) => {
+  const ask = (maxTokens: number) => askOpenRouter({
     apiKey: process.env.OPENROUTER_API_KEY!.trim(),
     model: process.env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL,
     messages: buildReaderMessages(q),
-    maxTokens: 12_000,
+    maxTokens,
     timeoutMs: 120_000,
     title: "Practice site question typing",
   });
+  // OpenRouter wants credit for the LONGEST answer allowed, not for the real one. With little credit left, ask for a shorter one.
+  return ask(8_000).catch((err: { status?: unknown }) => {
+    if (err?.status !== 402) throw err;
+    return ask(3_000);
+  });
+};
 
 /** Let the AI type ONE photo question and keep the result as a draft. */
 export async function readPhoto(questionId: number): Promise<ReadOutcome> {
@@ -67,12 +73,16 @@ export async function readPhoto(questionId: number): Promise<ReadOutcome> {
   try {
     reply = await (override ?? askAi)(question);
   } catch (err) {
-    const status = (err as { status?: unknown }).status;
-    if (status === 401 || status === 402 || status === 403 || status === 404) {
-      return { result: "stop", message: `The AI service refused (${status}). Check the OpenRouter key, its credit and the model name.` };
+    const { status, reason } = err as { status?: unknown; reason?: string };
+    const says = reason ? ` OpenRouter says: "${reason}"` : "";
+    if (status === 401) return { result: "stop", message: `OpenRouter does not know the key. Check OPENROUTER_API_KEY in Railway.${says}` };
+    if (status === 402) return { result: "stop", message: `There is not enough OpenRouter credit (or the key has reached its own limit). Add credit, then go on.${says}` };
+    // Not about this one photo but about the set-up: going on would fail for every photo.
+    if (status === 403 || status === 404 || (status === 400 && /model|endpoint|provider|key|policy|location|region/i.test(reason ?? ""))) {
+      return { result: "stop", message: `The AI service refused (${status}). Check the model name in OPENROUTER_MODEL.${says}` };
     }
-    if (status === 400 || status === 413) return saveProblem(questionId, "The AI service did not accept this photo.");
-    return { result: "busy", message: "The AI service is busy or cannot be reached." };
+    if (status === 400 || status === 413) return saveProblem(questionId, `The AI service did not accept this photo.${says}`);
+    return { result: "busy", message: `The AI service is busy or cannot be reached.${says}` };
   }
   await addUsage(reply.usage).catch(() => undefined);
 
@@ -84,7 +94,7 @@ export async function readPhoto(questionId: number): Promise<ReadOutcome> {
     await saveDraft([questionId, d.text, toJson(d.points), toJson(d.options), toJson(d.boxes), d.diagram, toJson(d.warnings), null]);
     return { result: "typed" };
   } catch (err) {
-    if (err instanceof InvalidAiOutputError) return saveProblem(questionId, "The AI's answer could not be used.");
+    if (err instanceof InvalidAiOutputError) return saveProblem(questionId, reply.cut ? "The AI's answer was too long and was cut off." : "The AI's answer could not be used.");
     throw err;
   }
 }

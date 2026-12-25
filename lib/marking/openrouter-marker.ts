@@ -54,10 +54,17 @@ export async function askOpenRouter(opts: { apiKey: string; model: string; fetch
     body: JSON.stringify({ model: opts.model, messages: opts.messages, response_format: { type: "json_object" }, max_tokens: opts.maxTokens, provider: { data_collection: "deny" } }),
     signal: AbortSignal.timeout(opts.timeoutMs),
   });
-  if (!res.ok) throw Object.assign(new Error(`OpenRouter answered ${res.status}`), { status: res.status });
-  const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  const answer: unknown = await res.json().catch(() => null);
+  // OpenRouter says why in error.message; it sometimes does so inside a normal (200) answer.
+  const problem = (answer as { error?: { code?: unknown; message?: unknown } } | null)?.error;
+  if (!res.ok || problem) {
+    const status = res.ok && typeof problem?.code === "number" ? problem.code : res.status;
+    const reason = typeof problem?.message === "string" ? problem.message.replace(/\s+/g, " ").slice(0, 300) : "";
+    throw Object.assign(new Error(`OpenRouter answered ${status}`), { status, reason });
+  }
+  const body = (answer ?? {}) as { choices?: { finish_reason?: unknown; message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
   const text = body.choices?.[0]?.message?.content;
-  return { text: typeof text === "string" ? text : null, usage: { inputTokens: body.usage?.prompt_tokens ?? 0, outputTokens: body.usage?.completion_tokens ?? 0 } };
+  return { text: typeof text === "string" ? text : null, cut: body.choices?.[0]?.finish_reason === "length", usage: { inputTokens: body.usage?.prompt_tokens ?? 0, outputTokens: body.usage?.completion_tokens ?? 0 } };
 }
 
 export function createOpenRouterMarker(opts: { apiKey: string; model: string; fetchImpl?: FetchLike }) {

@@ -51,7 +51,7 @@ const CHOICE = `Format:
 {"problem": "", "text": "wording of the question without the choices", "diagrams": [{"left": 0, "top": 0, "right": 1000, "bottom": 300}], "options": ["choice A", "choice B", "choice C", "choice D"]}
 - "options" are the four choices in the order A, B, C, D, without their letters.
 - If the choices are the rows of a table, write each one as "heading: value; heading: value".
-- If the choices themselves are drawings or graphs, set "problem" to "the choices are drawings".
+- If the choices themselves are drawings or graphs, use "options": ["A", "B", "C", "D"] and give one box around all four drawings with their letters.
 - "diagrams" is [] when there is no drawing.`;
 
 const picture = (data: Buffer, mime: string) => ({ type: "image_url", image_url: { url: `data:${mime};base64,${data.toString("base64")}` } });
@@ -74,12 +74,18 @@ export function buildReaderMessages(q: PhotoQuestion): unknown[] {
 
 // --- what we accept --------------------------------------------------------------------------
 
-/** A box the AI gave, or null when it makes no sense. */
-function readBox(b: unknown): Box | null {
-  if (!isObject(b)) return null;
-  const side = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1000 ? Math.round(v) : NaN);
-  const box = { left: side(b.left), top: side(b.top), right: side(b.right), bottom: side(b.bottom) };
-  return box.right - box.left >= 20 && box.bottom - box.top >= 10 ? box : null; // false for NaN too
+const WHOLE_PHOTO: Box = { left: 0, top: 0, right: 1000, bottom: 1000 };
+
+/** A box the AI gave (also as [top, left, bottom, right], the way some models do it). One that makes no sense = the whole photo: too much
+ *  is safe, a missing drawing is not. */
+function readBox(b: unknown): Box {
+  if (!isObject(b)) return WHOLE_PHOTO;
+  const list = [b.box_2d, b.box, b.bbox].find((v) => Array.isArray(v) && v.length === 4) as unknown[] | undefined;
+  const [top, left, bottom, right] = (list ?? [b.top, b.left, b.bottom, b.right]).map((v) => {
+    const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+    return typeof n === "number" && n >= 0 && n <= 1000 ? Math.round(n) : NaN;
+  });
+  return right - left >= 20 && bottom - top >= 10 ? { left, top, right, bottom } : WHOLE_PHOTO; // NaN: false
 }
 
 export const growBox = (b: Box, by = 30): Box => ({
@@ -100,54 +106,98 @@ export async function cutDiagrams(photo: Buffer, boxes: Box[]): Promise<Buffer |
   return stackPictures(await Promise.all(pieces));
 }
 
-/** The AI sometimes repeats the label or the marks in the wording; the site adds them itself. */
-function tidyBlock(b: Record<string, unknown>): Record<string, unknown> {
-  const label = typeof b.label === "string" ? b.label.replace(/\s+/g, "").toLowerCase() : "";
-  let text = typeof b.text === "string" ? b.text.replace(/\r/g, "").trim() : b.text;
-  if (typeof text === "string") {
-    if (label && text.toLowerCase().startsWith(label)) text = text.slice(label.length).trim();
-    if (b.t === "part") text = (text as string).replace(/\s*\[\d{1,3}\]$/, "");
+// The same thing can be written in several ways ("3 a (ii)", "b)", marks "2"). These helpers bring it into OUR form. They never change what
+// must fit: the labels and the marks are compared with the photo question afterwards.
+
+const ROMAN = /^\(?(i{1,3}|iv|vi{0,3}|ix|x)\)?$/;
+
+/** "a", "3(a)", "b)(ii)" -> "(a)", "(a)", "(b)(ii)". A lone "(ii)" belongs to the letter before it. Unknown = left as it is (refused later). */
+function tidyLabel(raw: unknown, letter: string): string {
+  const label = typeof raw === "string" ? raw.toLowerCase().replace(/\s+/g, "").replace(/^(question|q)?\d+[.:]?/, "") : "";
+  const roman = ROMAN.exec(label);
+  if (roman && letter) return `(${letter})(${roman[1]})`;
+  const m = /^\(?([a-z])[).]?(?:\(?([ivx]{1,6})\)?)?$/.exec(label);
+  return m ? `(${m[1]})${m[2] ? `(${m[2]})` : ""}` : label;
+}
+
+/** Lines that look like a new part or its marks would cut the question at the wrong place (lib/question-parts.ts). */
+function tidyText(raw: unknown, label: string, marks: unknown): string {
+  let text = typeof raw === "string" ? raw.replace(/\r/g, "").trim() : "";
+  if (label && text.toLowerCase().startsWith(label)) text = text.slice(label.length).trim();
+  return text
+    .split("\n")
+    .map((line) => line.replace(/^(\s*)\(([a-z]{1,4}\))/i, "$1$2").replace(/\s*\[(\d{1,3})\]\s*$/, (_, n) => (Number(n) === marks ? "" : ` (${n} mark${n === "1" ? "" : "s"})`)))
+    .join("\n")
+    .trim();
+}
+
+/** The AI's blocks in our form: without empty ones and without parts this photo question does not ask for. */
+function tidyBlocks(q: PhotoQuestion, raw: Record<string, unknown>[]): { blocks: unknown[]; drawings: Map<string, Box> } {
+  const asked = askedParts(q.text, q.maxMarks) ?? [];
+  const blocks: unknown[] = [];
+  const drawings = new Map<string, Box>(); // a diagram gets a name, so the text pack's own checks and builder can be used
+  let letter = "";
+  for (const b of raw) {
+    // Only for some parts? Unless every one of them is a real label, it is shown for all.
+    const only = Array.isArray(b.for) ? b.for.map((l) => tidyLabel(l, letter)) : [];
+    const forParts = only.length > 0 && only.every((l) => /^\([a-z]\)/.test(l)) ? { for: only } : {};
+    if (typeof b.t === "string" && /^(diagram|picture|image|figure|drawing|graph)$/i.test(b.t)) {
+      const file = `drawing-${drawings.size + 1}`;
+      drawings.set(file, readBox(b));
+      blocks.push({ t: "picture", file, ...forParts });
+      continue;
+    }
+    const label = tidyLabel(b.label, letter);
+    letter = /^\(([a-z])\)/.exec(label)?.[1] ?? letter;
+    if (b.t !== "part") {
+      const text = tidyText(b.text, label, null);
+      if (text) blocks.push({ t: "text", label, text, ...forParts });
+      continue;
+    }
+    if (!asked.some((a) => covers(a.label, label))) continue;
+    // Marks the AI left out are the ones we already know; marks it DID read must fit.
+    const read = /\d{1,3}/.exec(String(b.marks ?? ""))?.[0];
+    const marks = read ? Number(read) : asked.find((a) => a.label === label)?.marks;
+    const points = (typeof b.scheme === "string" ? b.scheme.split("\n") : Array.isArray(b.scheme) ? b.scheme : []).filter((p) => typeof p === "string") as string[];
+    blocks.push({ t: "part", label, text: tidyText(b.text, label, marks), marks, scheme: points.map((p) => p.replace(/\s+/g, " ").trim()).filter((p) => p !== "") });
   }
-  const scheme = Array.isArray(b.scheme) ? b.scheme.map((p) => (typeof p === "string" ? p.replace(/\s+/g, " ").trim() : p)).filter((p) => p !== "") : b.scheme;
-  const only = Array.isArray(b.for) && b.for.length > 0 ? b.for.map((l) => (typeof l === "string" ? l.replace(/\s+/g, "").toLowerCase() : l)) : undefined;
-  return { t: b.t, label, text, marks: b.marks, scheme, ...(only ? { for: only } : {}) };
+  return { blocks, drawings };
+}
+
+/** The four choices as plain text, from a list or from {"A": ..., "B": ...}, without their letters. */
+function tidyOptions(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : isObject(raw) ? ["A", "B", "C", "D"].map((k) => raw[k] ?? raw[k.toLowerCase()]) : [];
+  const options = list.map((o) => {
+    const text = isObject(o) ? o.text : o;
+    return typeof text === "string" || typeof text === "number" ? String(text).replace(/\s+/g, " ").trim() : "";
+  });
+  const letters = options.map((o, i) => new RegExp(`^\\(?${"ABCD"[i]}(?:[).:]\\s*|\\s+)(?=\\S)`).exec(o)?.[0].length ?? 0);
+  return letters.every((n) => n > 0) ? options.map((o, i) => o.slice(letters[i])) : options;
 }
 
 /** Check the AI's answer and make the draft. Anything that does not fit = the question stays a photo, with the reason. */
-export async function readReply(q: PhotoQuestion, raw: unknown): Promise<ReadResult> {
+export async function readReply(q: PhotoQuestion, answer: unknown): Promise<ReadResult> {
+  const raw = Array.isArray(answer) && answer.length === 1 ? answer[0] : answer;
   if (!isObject(raw)) return { ok: false, reason: "The AI's answer could not be used." };
-  if (typeof raw.problem === "string" && raw.problem.trim() !== "") return { ok: false, reason: `The AI says: ${raw.problem.trim().slice(0, 300)}` };
+  if (typeof raw.problem === "string" && !/^(|none|no|no problem|n\/a|null|ok|-)\.?$/i.test(raw.problem.trim())) return { ok: false, reason: `The AI says: ${raw.problem.trim().slice(0, 300)}` };
 
   let content: DraftContent;
   let boxes: Box[] = [];
   if (q.type === "pic_mcq") {
-    if (typeof raw.text !== "string" || !Array.isArray(raw.options)) return { ok: false, reason: "The AI's answer could not be used." };
-    const found = (Array.isArray(raw.diagrams) ? raw.diagrams : []).map(readBox);
-    if (found.some((b) => b === null)) return { ok: false, reason: "The AI gave a wrong place for the drawing." };
-    boxes = found as Box[];
-    const options = raw.options.map((o) => (typeof o === "string" ? o.replace(/\s+/g, " ").trim() : ""));
+    if (typeof raw.text !== "string") return { ok: false, reason: "The AI's answer could not be used." };
+    const options = tidyOptions(raw.options);
+    boxes = (Array.isArray(raw.diagrams) ? raw.diagrams : []).map(readBox);
+    // The choices are drawings: the letters are the choices, and the drawings must be there.
+    if (options.join("") === "ABCD" && boxes.length === 0) boxes = [WHOLE_PHOTO];
     content = { text: `${sourceLine(q.text)}\n${raw.text.replace(/\r/g, "").trim()}`, points: null, options };
   } else {
     if (!Array.isArray(raw.blocks) || !raw.blocks.every(isObject)) return { ok: false, reason: "The AI's answer could not be used." };
-    // Diagrams get a name, so the text pack's own checks and builder can be used unchanged.
-    const named = new Map<string, Box>();
-    const blocks: unknown[] = [];
-    for (const b of raw.blocks as Record<string, unknown>[]) {
-      if (b.t !== "diagram") {
-        blocks.push(tidyBlock(b));
-        continue;
-      }
-      const box = readBox(b);
-      if (!box) return { ok: false, reason: "The AI gave a wrong place for a drawing." };
-      const file = `drawing-${named.size + 1}`;
-      named.set(file, box);
-      blocks.push({ ...tidyBlock(b), t: "picture", file });
-    }
-    const checked = readBlocks(blocks, new Map([...named.keys()].map((name) => [name, Buffer.alloc(0)])));
+    const { blocks, drawings } = tidyBlocks(q, raw.blocks as Record<string, unknown>[]);
+    const checked = readBlocks(blocks, new Map([...drawings.keys()].map((name) => [name, Buffer.alloc(0)])));
     if (checked.errors.length > 0) return { ok: false, reason: `The AI's text does not fit: ${checked.errors[0]}.` };
     const version = buildFromBlocks(q, checked.blocks);
     if (!version.ok) return { ok: false, reason: `The AI's text does not fit: ${version.reason}.` };
-    boxes = version.pictures.map((name) => named.get(name)!);
+    boxes = version.pictures.map((name) => drawings.get(name)!);
     content = { text: version.text, points: q.points?.length ? q.points : version.points, options: null };
   }
 
